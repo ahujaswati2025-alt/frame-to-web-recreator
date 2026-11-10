@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CheckCircle2, Shield, Unlock } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +31,8 @@ export const Route = createFileRoute("/flags/$id_/decide")({
 });
 
 type Choice = "block" | "allow";
+
+const short = (s: string) => (s.length > 60 ? s.slice(0, 60) + "…" : s);
 
 function Decision() {
   const { id } = Route.useParams();
@@ -67,11 +69,12 @@ function Decision() {
 
   if (done) {
     return (
-      <Shell>
-        <div className="mx-auto max-w-lg space-y-6 rounded-3xl bg-card p-8 text-center shadow-soft animate-fade-up">
+      <Shell userLabel="R. Mehta · Safety Officer">
+        <StepProgress current={3} />
+        <div className="mx-auto max-w-lg space-y-6 rounded-2xl border border-border bg-card p-8 text-center shadow-soft animate-fade-up">
           <CheckCircle2 className="mx-auto h-20 w-20 text-success animate-pop-in" aria-hidden />
-          <h1 className="text-3xl font-extrabold text-navy">Decision recorded</h1>
-          <dl className="grid gap-1.5 rounded-2xl bg-muted p-4 text-left text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+          <h1 className="font-display text-3xl font-bold text-navy">Decision recorded</h1>
+          <dl className="grid gap-1.5 rounded-xl bg-muted p-4 text-left text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
             <dt className="text-muted-foreground">Decision</dt>
             <dd>
               <Chip tone={done.decision === "Approved" ? "green" : "red"}>
@@ -94,7 +97,7 @@ function Decision() {
             </button>
             <button
               onClick={() => navigate({ to: "/" })}
-              className="min-h-12 rounded-xl border border-primary px-6 py-3 font-bold text-primary hover:bg-primary/5"
+              className="min-h-12 rounded-xl border border-border bg-card px-6 py-3 font-bold text-navy hover:border-navy/50"
             >
               Check another message
             </button>
@@ -105,110 +108,126 @@ function Decision() {
   }
 
   return (
-    <Shell>
+    <Shell userLabel="R. Mehta · Safety Officer">
       <StepProgress current={3} />
 
       {!f ? (
         q.isPending ? (
-          <div className="space-y-4 rounded-2xl bg-card p-8 shadow-soft">
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-8 shadow-soft">
             <Skeleton className="h-7 w-1/3" />
             <Skeleton className="h-24" />
           </div>
         ) : q.isError ? (
           <ErrorBox code={(q.error as HttpError).code ?? "Error"} onRetry={() => q.refetch()} />
         ) : (
-          <div className="rounded-2xl bg-card p-8 text-center shadow-soft">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
             <p className="font-semibold text-navy">This flag was not found in the ledger.</p>
           </div>
         )
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-4 shadow-soft animate-fade-up">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4 shadow-soft animate-fade-up">
             <ClashBadge type={f.clashType} />
             {f.critical && <Chip tone="red">Safety-critical</Chip>}
-            <span className="w-full truncate text-sm italic text-foreground sm:w-auto sm:flex-1">“{f.newInstruction}”</span>
-            <Link to="/flags/$id" params={{ id: f.id }} className="text-sm font-semibold text-primary hover:underline">
+            <span className="w-full truncate text-sm italic text-foreground sm:w-auto sm:flex-1">"{short(f.newInstruction)}"</span>
+            <Link to="/flags/$id" params={{ id: f.id }} className="text-sm font-semibold text-navy underline">
               See full clash
             </Link>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">What should happen?</h1>
+          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-8">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-navy">What should happen?</h1>
 
-          <div className="grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Decision">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={choice === "block"}
-              onClick={() => setChoice("block")}
-              className={cn(
-                "relative min-h-12 rounded-2xl border-2 p-5 text-left shadow-soft transition-colors",
-                choice === "block" ? "border-danger bg-danger/10" : "border-border bg-card hover:border-danger/50",
-              )}
-            >
-              {f.critical && (
-                <span className="absolute right-3 top-3 rounded-full bg-highlight/25 px-2.5 py-0.5 text-xs font-bold text-highlight-ink">
-                  Recommended
-                </span>
-              )}
-              <span className="flex items-center gap-2 text-lg font-bold text-danger">
-                <Shield className="h-6 w-6" aria-hidden /> Block – follow the rule
-              </span>
-              <p className="mt-2 text-sm text-muted-foreground">The work waits until the rule is met.</p>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={choice === "allow"}
-              onClick={() => setChoice("allow")}
-              className={cn(
-                "min-h-12 rounded-2xl border-2 p-5 text-left shadow-soft transition-colors",
-                choice === "allow" ? "border-muted-foreground bg-muted" : "border-border bg-card hover:border-muted-foreground/50",
-              )}
-            >
-              <span className="flex items-center gap-2 text-lg font-bold text-muted-foreground">
-                <Unlock className="h-6 w-6" aria-hidden /> Allow as exception
-              </span>
-              <p className="mt-2 text-sm text-muted-foreground">The work goes ahead as an exception. You take responsibility.</p>
-            </button>
-          </div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Decision">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === "block"}
+                  onClick={() => setChoice("block")}
+                  className={cn(
+                    "relative min-h-12 rounded-2xl border-2 p-5 text-left transition-colors",
+                    choice === "block" ? "border-danger bg-danger/8" : "border-border bg-card hover:border-danger/50",
+                  )}
+                >
+                  <span className="flex flex-wrap items-center gap-2 text-lg font-bold text-danger">
+                    Block – follow the rule
+                    {f.critical && (
+                      <span className="rounded-full bg-danger px-2.5 py-0.5 text-xs font-bold text-danger-foreground">Recommended</span>
+                    )}
+                  </span>
+                  <p className="mt-2 text-sm text-muted-foreground">The work waits until the rule is met.</p>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === "allow"}
+                  onClick={() => setChoice("allow")}
+                  className={cn(
+                    "min-h-12 rounded-2xl border-2 p-5 text-left transition-colors",
+                    choice === "allow" ? "border-navy bg-muted" : "border-border bg-card hover:border-navy/40",
+                  )}
+                >
+                  <span className="text-lg font-bold text-navy">Allow as exception</span>
+                  <p className="mt-2 text-sm text-muted-foreground">The work goes ahead as an exception. You take responsibility.</p>
+                </button>
+              </div>
 
-          <div className="space-y-5 rounded-2xl bg-card p-5 shadow-soft sm:p-6">
-            <div>
-              <label htmlFor="by" className="mb-1 block text-base font-semibold text-navy">
-                Decided by
-              </label>
-              <select
-                id="by"
-                value={by}
-                onChange={(e) => setBy(e.target.value)}
-                className="min-h-12 w-full rounded-xl border border-input bg-card px-3 py-2.5 sm:w-80"
-              >
-                <option value="">Select…</option>
-                <option value="R. Mehta">R. Mehta (Safety Officer)</option>
-              </select>
+              <div className="mt-6">
+                <label htmlFor="by" className="mb-1 block text-sm font-bold text-navy">
+                  Decided by
+                </label>
+                <select
+                  id="by"
+                  value={by}
+                  onChange={(e) => setBy(e.target.value)}
+                  className="min-h-12 w-full rounded-xl border border-input bg-card px-3 py-2.5"
+                >
+                  <option value="">Select…</option>
+                  <option value="R. Mehta">R. Mehta (Safety Officer)</option>
+                </select>
+              </div>
+
+              <div className="mt-5">
+                <label htmlFor="note" className="mb-1 block text-sm font-bold text-navy">
+                  Reason for your decision
+                </label>
+                <textarea
+                  id="note"
+                  rows={3}
+                  required
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Wait for LOTO training to finish"
+                  className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-4">
+                <button
+                  onClick={() => setConfirming(true)}
+                  disabled={!ready}
+                  className="min-h-12 rounded-xl bg-danger px-6 py-3 text-base font-bold text-danger-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {busy ? "Recording…" : "Confirm decision"}
+                </button>
+                <p className="text-sm text-muted-foreground">Saved with your name and time. Nothing is overwritten.</p>
+              </div>
+              {err !== null && (
+                <div className="mt-4">
+                  <ErrorBox code={err} onRetry={() => choice && send(choice)} />
+                </div>
+              )}
             </div>
-            <div>
-              <label htmlFor="note" className="mb-1 block text-base font-semibold text-navy">
-                Reason for your decision <span className="text-danger">*</span>
-              </label>
-              <textarea
-                id="note"
-                rows={3}
-                required
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Wait for LOTO training to finish"
-                className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <button
-              onClick={() => setConfirming(true)}
-              disabled={!ready}
-              className="min-h-12 w-full rounded-xl bg-primary px-6 py-3.5 text-lg font-bold text-primary-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-            >
-              {busy ? "Recording…" : "Confirm decision"}
-            </button>
-            {err !== null && <ErrorBox code={err} onRetry={() => choice && send(choice)} />}
+
+            <aside>
+              <div className="rounded-2xl bg-quote p-5">
+                <h2 className="font-bold text-highlight-ink">People decide</h2>
+                <p className="mt-2 text-sm text-foreground">
+                  Only R. Mehta can decide a safety-critical clash. The AI never approves or rejects.
+                </p>
+              </div>
+            </aside>
           </div>
 
           <AlertDialog open={confirming} onOpenChange={(o) => !o && setConfirming(false)}>

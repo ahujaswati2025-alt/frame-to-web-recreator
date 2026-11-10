@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ShieldAlert, TriangleAlert } from "lucide-react";
-import { Chip, ClashBadge, ConfidenceMeter, ErrorBox, Shell, Skeleton, StepProgress, statusTone } from "@/components/ledger-ui";
-import { fetchFlags, formatIN, HttpError, replyCache, view } from "@/lib/ledger";
+import { ArrowRight, CheckCircle2, TriangleAlert } from "lucide-react";
+import { Chip, ClashBadge, ErrorBox, Shell, Skeleton, StepProgress, statusTone } from "@/components/ledger-ui";
+import { clashLabel, fetchFlags, formatIN, HttpError, replyCache, view } from "@/lib/ledger";
 
 export const Route = createFileRoute("/flags/$id")({
   head: () => ({
@@ -18,8 +18,8 @@ export const Route = createFileRoute("/flags/$id")({
   component: ClashResult,
 });
 
-function QuoteText({ q, large }: { q: string; large?: boolean }) {
-  return <p className={`whitespace-pre-line italic text-foreground ${large ? "text-lg" : ""}`}>“{q}”</p>;
+function QuoteBox({ q }: { q: string }) {
+  return <p className="whitespace-pre-line rounded-xl bg-quote p-4 italic text-foreground">"{q}"</p>;
 }
 
 function ClashResult() {
@@ -27,74 +27,99 @@ function ClashResult() {
   const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false });
   const flag = q.data?.find((f) => f.id === id) ?? replyCache.get(id);
   const f = flag ? view(flag) : null;
+  const hasClash = f ? !!f.clashType : false;
 
   return (
     <Shell>
       <StepProgress current={2} />
-      <Link to="/dashboard" className="text-sm font-medium text-primary hover:underline">
-        ← Back to dashboard
-      </Link>
 
-      <div className="mt-4">
+      <div className="mt-2">
         {f ? (
           <article className="space-y-5">
-            <div className="flex items-center gap-3 rounded-2xl bg-danger p-5 text-danger-foreground shadow-soft animate-slide-down">
-              <TriangleAlert className="h-8 w-8 shrink-0" aria-hidden />
-              <h1 className="text-2xl font-extrabold sm:text-3xl">Clash found</h1>
-            </div>
-
-            {f.critical && (
-              <div className="flex items-center gap-2 rounded-xl border-2 border-danger bg-danger/10 px-4 py-3 font-bold tracking-wide text-danger">
-                <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden /> SAFETY-CRITICAL – only the safety officer can decide
+            {hasClash ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-danger p-5 text-danger-foreground shadow-soft animate-slide-down">
+                <TriangleAlert className="h-8 w-8 shrink-0" aria-hidden />
+                <div>
+                  <h1 className="font-display text-xl font-bold sm:text-2xl">Clash found</h1>
+                  {f.critical && <p className="mt-0.5 text-sm">Safety-critical – only the safety officer can decide</p>}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-2xl bg-success p-5 text-success-foreground shadow-soft animate-slide-down">
+                <CheckCircle2 className="h-8 w-8 shrink-0" aria-hidden />
+                <h1 className="font-display text-xl font-bold sm:text-2xl">No clash found</h1>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-4 shadow-soft">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+                {hasClash ? clashLabel(f.clashType) : "Message saved to the ledger"}
+              </h2>
+              {f.critical && <Chip tone="red">Safety-critical</Chip>}
               <ClashBadge type={f.clashType} />
-              {f.flagNo && <Chip tone="grey">Flag #{f.flagNo}</Chip>}
-              <Chip tone={statusTone(f.status)}>{f.status}</Chip>
-              <ConfidenceMeter level={f.confidence} />
-              {f.created && <span className="text-sm text-muted-foreground sm:ml-auto">{formatIN(f.created)}</span>}
+              {f.confidence && <Chip tone="green">Confidence: {f.confidence}</Chip>}
+              <span className="text-sm text-muted-foreground">
+                {[
+                  f.flagNo ? `Flag #${f.flagNo}` : "",
+                  f.created ? formatIN(f.created) : "",
+                  f.status,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
             </div>
 
-            <div className="relative grid gap-8 md:grid-cols-2 md:gap-12">
-              <div className="rounded-2xl border-2 border-highlight bg-card p-5 shadow-soft animate-fade-up sm:p-6">
-                <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-highlight-ink">What was said</h2>
-                {f.newInstruction ? <QuoteText q={f.newInstruction} large /> : <p className="text-sm text-muted-foreground">—</p>}
-              </div>
-              <span
-                className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-navy px-3.5 py-2.5 text-sm font-extrabold text-navy-foreground shadow-lift"
-                aria-hidden
-              >
-                VS
-              </span>
-              <div className="rounded-2xl border-2 border-navy bg-card p-5 shadow-soft animate-fade-up sm:p-6">
-                <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-navy">What the rule / earlier statement says</h2>
-                <div className="space-y-2">
-                  {f.others.length ? f.others.map((qt, i) => <QuoteText key={i} q={qt} large />) : <p className="text-sm text-muted-foreground">—</p>}
+            <div className="grid gap-5 md:grid-cols-2">
+              <div className="rounded-2xl border-2 border-danger bg-card p-5 shadow-soft animate-fade-up sm:p-6">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-danger">What was said · New instruction</h3>
+                <div className="mt-3 space-y-2">
+                  {f.newInstruction ? <QuoteBox q={f.newInstruction} /> : <p className="text-sm text-muted-foreground">—</p>}
                 </div>
-                {f.ruleIds && <p className="mt-3 text-xs text-muted-foreground">Rule IDs: {f.ruleIds}</p>}
+              </div>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft animate-fade-up sm:p-6">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  What the rule says{f.ruleIds ? ` · ${f.ruleIds}` : ""}
+                </h3>
+                <div className="mt-3 space-y-2">
+                  {f.others.length ? (
+                    f.others.map((qt, i) => <QuoteBox key={i} q={qt} />)
+                  ) : f.statement && f.statement !== f.newInstruction ? (
+                    <QuoteBox q={f.statement} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">—</p>
+                  )}
+                </div>
               </div>
             </div>
 
             {f.reason && (
-              <div className="rounded-2xl bg-card p-5 shadow-soft sm:p-6">
-                <h2 className="mb-1 font-bold text-navy">Why this is a clash</h2>
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-6">
+                <h3 className="mb-1 font-display text-lg font-bold text-navy">Why this is a clash</h3>
                 <p className="whitespace-pre-line text-foreground">{f.reason}</p>
               </div>
             )}
 
-            {f.status === "Open" ? (
+            <div className="flex flex-wrap gap-3">
+              {f.status === "Open" && hasClash && (
+                <Link
+                  to="/flags/$id/decide"
+                  params={{ id: f.id }}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-primary-foreground shadow-soft hover:opacity-90"
+                >
+                  Make a decision <ArrowRight className="h-5 w-5" aria-hidden />
+                </Link>
+              )}
               <Link
-                to="/flags/$id/decide"
-                params={{ id: f.id }}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-lg font-bold text-primary-foreground shadow-soft hover:opacity-90 sm:w-auto"
+                to="/dashboard"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-card px-6 py-3 text-base font-bold text-navy hover:border-navy/50"
               >
-                Make a decision <ArrowRight className="h-5 w-5" aria-hidden />
+                Back to dashboard
               </Link>
-            ) : (
+            </div>
+
+            {f.status !== "Open" && (
               <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-6">
-                <h2 className="mb-3 font-bold text-navy">Decision</h2>
+                <h3 className="mb-3 font-display text-lg font-bold text-navy">Decision</h3>
                 <dl className="grid gap-1.5 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
                   <dt className="text-muted-foreground">Decision</dt>
                   <dd>
@@ -123,7 +148,7 @@ function ClashResult() {
             )}
           </article>
         ) : q.isPending ? (
-          <div className="space-y-4 rounded-2xl bg-card p-8 shadow-soft">
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-8 shadow-soft">
             <Skeleton className="h-7 w-1/3" />
             <Skeleton className="h-24" />
             <Skeleton className="h-16" />
@@ -131,7 +156,7 @@ function ClashResult() {
         ) : q.isError ? (
           <ErrorBox code={(q.error as HttpError).code ?? "Error"} onRetry={() => q.refetch()} />
         ) : (
-          <div className="rounded-2xl bg-card p-8 text-center shadow-soft">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
             <p className="font-semibold text-navy">This flag was not found in the ledger.</p>
           </div>
         )}

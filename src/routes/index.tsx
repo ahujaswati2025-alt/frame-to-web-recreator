@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, GraduationCap, Loader2, Mail, MessageCircle, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { ClashBadge, Chip, ErrorBox, Shell, StepProgress } from "@/components/ledger-ui";
-import { HttpError, isNoClash, replyCache, submitMessage, toFlags, view, type Flag } from "@/lib/ledger";
+import { fetchFlags, HttpError, isNoClash, replyCache, submitMessage, toFlags, view, type Flag } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -19,15 +20,43 @@ export const Route = createFileRoute("/")({
   component: PasteIn,
 });
 
-const SOURCES = [
-  { value: "WhatsApp", icon: MessageCircle },
-  { value: "Email", icon: Mail },
-  { value: "Safety meeting", icon: Users },
-  { value: "Training record", icon: GraduationCap },
-];
+const SOURCES = ["WhatsApp", "Email", "Safety meeting", "Training record"];
 
 const EXAMPLE = `Text: Crew C ko live panel ka kaam aaj se start karne do. LOTO training baad mein complete kar lenge.
 Speaker: Neha, Role: HR/L&D, Date: 24 Oct 2026`;
+
+const short = (s: string) => (s.length > 40 ? s.slice(0, 40) + "…" : s);
+
+function RecentClashes() {
+  const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false, retry: 1 });
+  const latest = (q.data ?? []).map(view).slice(0, 3);
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+      <h2 className="font-display text-lg font-bold text-navy">Recent clashes</h2>
+      {latest.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{q.isPending ? "Loading…" : "No flags in the ledger yet."}</p>
+      ) : (
+        <ul className="mt-3 space-y-2.5">
+          {latest.map((f) => (
+            <li key={f.id}>
+              <Link to="/flags/$id" params={{ id: f.id }} className="flex items-baseline justify-between gap-3 text-sm hover:underline">
+                <span className="font-semibold text-navy">
+                  {f.flagNo ? `#${f.flagNo} · ` : ""}
+                  {short(f.newInstruction)}
+                </span>
+                <span className={cn("shrink-0 text-xs font-bold", f.status === "Open" ? "text-danger" : "text-success")}>{f.status}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/dashboard" className="mt-4 inline-block text-sm font-semibold text-navy underline">
+        Open the dashboard
+      </Link>
+    </div>
+  );
+}
 
 function PasteIn() {
   const navigate = useNavigate();
@@ -65,94 +94,106 @@ function PasteIn() {
   return (
     <Shell>
       <StepProgress current={1} />
-      <h1 className="text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">Paste a site message</h1>
-      <p className="mt-2 text-lg text-muted-foreground">We'll check it against earlier instructions and the safety rules.</p>
 
-      <div className="mt-6 space-y-6 rounded-3xl bg-card p-5 shadow-soft animate-fade-up sm:p-8">
-        <fieldset>
-          <legend className="mb-2 text-base font-semibold text-navy">Where did this message come from?</legend>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {SOURCES.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setSource(s.value)}
-                aria-pressed={source === s.value}
-                className={cn(
-                  "flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-semibold transition-colors",
-                  source === s.value
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-navy",
-                )}
-              >
-                <s.icon className="h-5 w-5" aria-hidden /> {s.value}
-              </button>
-            ))}
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-soft animate-fade-up sm:p-8">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-navy sm:text-4xl">Paste a site message</h1>
+          <p className="mt-2 text-muted-foreground">We'll check it against earlier instructions and the safety rules.</p>
+
+          <fieldset className="mt-6">
+            <legend className="mb-2 text-sm font-bold text-navy">Where did this message come from?</legend>
+            <div className="flex flex-wrap gap-2.5">
+              {SOURCES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSource(s)}
+                  aria-pressed={source === s}
+                  className={cn(
+                    "min-h-11 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors",
+                    source === s ? "border-navy bg-navy text-navy-foreground" : "border-border bg-card text-navy hover:border-navy/50",
+                  )}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="mt-5">
+            <label htmlFor="paste" className="mb-1 block text-sm font-bold text-navy">
+              Message
+            </label>
+            <textarea
+              id="paste"
+              rows={5}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Text: ... Speaker: ..., Role: ..., Date: ..."
+              className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
+            />
           </div>
-        </fieldset>
 
-        <div>
-          <label htmlFor="paste" className="mb-1 block text-base font-semibold text-navy">
-            Paste the message
-          </label>
-          <textarea
-            id="paste"
-            rows={8}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Text: ... Speaker: ..., Role: ..., Date: ..."
-            className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-          <p className="mt-1 text-right text-xs text-muted-foreground">{text.length} characters</p>
-        </div>
-
-        <div className="rounded-2xl bg-muted p-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-navy">How to paste</h2>
+          <div className="mt-4 rounded-xl bg-muted p-4 text-sm">
+            <p className="text-muted-foreground">
+              <span className="font-bold text-navy">How to paste</span>{" "}
+              <span className="font-mono text-xs">Text: &lt;message&gt; · Speaker: &lt;name&gt;, Role: &lt;role&gt;, Date: &lt;DD Mon YYYY&gt;</span>
+            </p>
             <button
               type="button"
               onClick={() => {
                 setText(EXAMPLE);
                 setSource("WhatsApp");
               }}
-              className="min-h-12 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5"
+              className="mt-3 min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-navy hover:border-navy/50"
             >
               Use example
             </button>
           </div>
-          <p className="mt-2 font-medium">Format:</p>
-          <pre className="whitespace-pre-wrap font-mono text-xs text-muted-foreground">{"Text: <the message>\nSpeaker: <name>, Role: <role>, Date: <DD Mon YYYY>"}</pre>
-          <p className="mt-2 font-medium">Example:</p>
-          <pre className="whitespace-pre-wrap font-mono text-xs text-muted-foreground">{EXAMPLE}</pre>
+
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <button
+              onClick={submit}
+              disabled={!text.trim() || loading}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-primary-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Check for clashes <ArrowRight className="h-5 w-5" aria-hidden />
+            </button>
+            <p className="text-sm text-muted-foreground">Takes under a minute. Nothing is ever overwritten.</p>
+          </div>
+
+          {loading && (
+            <div role="status" className="mt-5 flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/50 p-8 text-center">
+              <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
+              <p className="font-medium text-navy">Checking against the ledger and safety rules… this can take up to a minute.</p>
+            </div>
+          )}
+
+          {err !== null && (
+            <div className="mt-5">
+              <ErrorBox code={err} onRetry={submit} />
+            </div>
+          )}
+
+          {noClash && (
+            <div role="status" className="mt-5 flex items-center gap-3 rounded-xl border border-success/40 bg-success/10 p-5 font-semibold text-success animate-slide-down">
+              <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden /> No clash found. The message was saved to the ledger.
+            </div>
+          )}
         </div>
 
-        <button
-          onClick={submit}
-          disabled={!text.trim() || loading}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-lg font-bold text-primary-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Check for clashes <ArrowRight className="h-5 w-5" aria-hidden />
-        </button>
-
-        {loading && (
-          <div role="status" className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-muted/50 p-8 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
-            <p className="font-medium text-navy">Checking against the ledger and safety rules… this can take up to a minute.</p>
+        <aside className="space-y-5">
+          <RecentClashes />
+          <div className="rounded-2xl bg-quote p-5">
+            <h2 className="font-bold text-highlight-ink">How this works</h2>
+            <p className="mt-2 text-sm text-foreground">The AI only points out clashes and quotes the exact lines. A person always decides.</p>
           </div>
-        )}
-
-        {err !== null && <ErrorBox code={err} onRetry={submit} />}
-
-        {noClash && (
-          <div role="status" className="flex items-center gap-3 rounded-2xl border border-success/40 bg-success/10 p-5 font-semibold text-success animate-slide-down">
-            <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden /> No clash found. The message was saved to the ledger.
-          </div>
-        )}
+        </aside>
       </div>
 
       {many && (
         <div className="mt-8 space-y-4">
-          <h2 className="text-xl font-bold text-navy">Several clashes were found</h2>
+          <h2 className="font-display text-xl font-bold text-navy">Several clashes were found</h2>
           <ul className="space-y-3">
             {many.map((flag) => {
               const f = view(flag);
@@ -161,13 +202,11 @@ function PasteIn() {
                   <Link
                     to="/flags/$id"
                     params={{ id: f.id }}
-                    className="flex flex-wrap items-center gap-2 rounded-2xl border-l-4 border-highlight bg-card p-4 shadow-soft hover:shadow-lift"
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-border border-l-4 border-l-danger bg-card p-4 shadow-soft hover:shadow-lift"
                   >
                     <ClashBadge type={f.clashType} />
                     {f.flagNo && <Chip tone="grey">Flag #{f.flagNo}</Chip>}
-                    <span className="w-full text-sm italic text-foreground sm:w-auto sm:flex-1">
-                      “{f.newInstruction.length > 90 ? f.newInstruction.slice(0, 90) + "…" : f.newInstruction}”
-                    </span>
+                    <span className="w-full text-sm italic text-foreground sm:w-auto sm:flex-1">“{short(f.newInstruction)}”</span>
                     <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-primary">
                       Open <ArrowRight className="h-4 w-4" aria-hidden />
                     </span>
