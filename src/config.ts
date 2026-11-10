@@ -1,3 +1,3 @@
-export const SUBMIT_URL = "https://rendition-pebble-geologist.ngrok-free.dev/webhook/ledger-in"; // POST
-export const FLAGS_URL = "https://rendition-pebble-geologist.ngrok-free.dev/webhook/flags"; // GET
-export const DECIDE_URL = "https://rendition-pebble-geologist.ngrok-free.dev/webhook/decision"; // POST
+export const SUBMIT_URL = "https://team-catalyst.app.n8n.cloud/webhook/ledger-in"; // POST
+export const FLAGS_URL = "https://team-catalyst.app.n8n.cloud/webhook/flags"; // GET
+export const DECIDE_URL = "https://team-catalyst.app.n8n.cloud/webhook/decision"; // POST
