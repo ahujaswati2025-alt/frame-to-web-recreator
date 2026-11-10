@@ -16,7 +16,6 @@ export class HttpError extends Error {
 
 const HEADERS = {
   "Content-Type": "application/json",
-  "ngrok-skip-browser-warning": "true",
 };
 
 async function request(url: string, init: RequestInit = {}, timeoutMs = 30000): Promise<unknown> {
