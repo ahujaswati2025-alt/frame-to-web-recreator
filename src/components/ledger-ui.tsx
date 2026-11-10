@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BookOpen, Check, ClipboardPaste, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, Check, ClipboardPaste, LayoutDashboard } from "lucide-react";
 import type { ReactNode } from "react";
+import logoAsset from "@/assets/decision-ledger-logo.png.asset.json";
 import { clashLabel, fetchFlags, hintFor, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +25,8 @@ export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children
     <div className="flex min-h-screen flex-col bg-background">
       <header className="bg-header text-navy-foreground">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight font-display">
-            <BookOpen className="h-6 w-6 text-highlight" aria-hidden /> Decision Ledger
+          <Link to="/" className="flex items-center">
+            <img src={logoAsset.url} alt="Decision Ledger" className="h-[30px] w-auto md:h-9" />
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
             <Link
