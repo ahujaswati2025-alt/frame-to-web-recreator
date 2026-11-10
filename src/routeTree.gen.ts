@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as NewRouteImport } from './routes/new'
 import { Route as FlagsIdRouteImport } from './routes/flags.$id'
 import { Route as FlagsIdDecideRouteImport } from './routes/flags.$id_.decide'
 
@@ -23,11 +22,6 @@ const IndexRoute = IndexRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewRoute = NewRouteImport.update({
-  id: '/new',
-  path: '/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FlagsIdRoute = FlagsIdRouteImport.update({
@@ -44,14 +38,12 @@ const FlagsIdDecideRoute = FlagsIdDecideRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
-  '/new': typeof NewRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id/decide': typeof FlagsIdDecideRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
-  '/new': typeof NewRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id/decide': typeof FlagsIdDecideRoute
 }
@@ -59,28 +51,20 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
-  '/new': typeof NewRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id_/decide': typeof FlagsIdDecideRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/new' | '/flags/$id' | '/flags/$id/decide'
+  fullPaths: '/' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/new' | '/flags/$id' | '/flags/$id/decide'
-  id:
-    | '__root__'
-    | '/'
-    | '/dashboard'
-    | '/new'
-    | '/flags/$id'
-    | '/flags/$id_/decide'
+  to: '/' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
+  id: '__root__' | '/' | '/dashboard' | '/flags/$id' | '/flags/$id_/decide'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardRoute: typeof DashboardRoute
-  NewRoute: typeof NewRoute
   FlagsIdRoute: typeof FlagsIdRoute
   FlagsIdDecideRoute: typeof FlagsIdDecideRoute
 }
@@ -99,13 +83,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/new': {
-      id: '/new'
-      path: '/new'
-      fullPath: '/new'
-      preLoaderRoute: typeof NewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/flags/$id': {
@@ -128,7 +105,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRoute,
-  NewRoute: NewRoute,
   FlagsIdRoute: FlagsIdRoute,
   FlagsIdDecideRoute: FlagsIdDecideRoute,
 }
