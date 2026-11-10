@@ -83,7 +83,7 @@ export function Chip({
   tone: "amber" | "green" | "red" | "grey" | "teal";
   children: ReactNode;
   className?: string;
-  title?: string;
+  title?: string | undefined;
 }) {
   const tones = {
     amber: "bg-highlight/20 text-highlight-ink",

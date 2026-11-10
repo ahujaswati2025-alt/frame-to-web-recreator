@@ -86,7 +86,7 @@ function ClashResult() {
 
             {f.status === "Open" ? (
               <Link
-                to="/flags/$id_/decide"
+                to="/flags/$id/decide"
                 params={{ id: f.id }}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-lg font-bold text-primary-foreground shadow-soft hover:opacity-90 sm:w-auto"
               >
