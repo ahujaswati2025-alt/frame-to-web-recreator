@@ -63,7 +63,7 @@ export function FlagCard({ flag, onDecided }: { flag: Flag; onDecided?: () => Pr
   );
 }
 
-function DecisionPanel({ id, onDecided }: { id: string; onDecided?: () => Promise<unknown> | void }) {
+function DecisionPanel({ id, onDecided }: { id: string; onDecided?: (() => Promise<unknown> | void) | undefined }) {
   const qc = useQueryClient();
   const [by, setBy] = useState("");
   const [note, setNote] = useState("");
