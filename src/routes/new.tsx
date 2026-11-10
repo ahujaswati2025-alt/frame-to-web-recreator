@@ -25,7 +25,7 @@ Speaker: Neha, Role: HR/L&D, Date: 24 Oct 2026`;
 
 function NewMessage() {
   const navigate = useNavigate();
-  const [source, setSource] = useState(SOURCES[0]);
+  const [source, setSource] = useState<string>("WhatsApp");
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<number | string | null>(null);
@@ -39,9 +39,9 @@ function NewMessage() {
       const flags = toFlags(data);
       if (flags.length === 0 || isNoClash(data)) {
         setNoClash(true);
-      } else if (flags.length === 1) {
-        replyCache.set(flags[0].id, flags[0]);
-        navigate({ to: "/flags/$id", params: { id: flags[0].id } });
+      } else if (flags.length === 1 && flags[0]) {
+        replyCache.set(flags[0]!.id, flags[0]!);
+        navigate({ to: "/flags/$id", params: { id: flags[0]!.id } });
       } else {
         flags.forEach((f) => replyCache.set(f.id, f));
         setMany(flags);
