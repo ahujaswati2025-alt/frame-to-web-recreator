@@ -9,7 +9,9 @@ export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children
   const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false, retry: 1 });
   const openCount = q.data?.map(view).filter((f) => f.status === "Open").length ?? 0;
 
-  const nav = "rounded-full px-4 py-2 text-sm font-semibold text-navy-foreground/85 hover:text-navy-foreground";
+  const nav = "rounded-full px-4 py-2 text-sm font-semibold";
+  const navInactive = "text-navy-foreground/85 hover:text-navy-foreground";
+  const navActive = "bg-navy-foreground text-navy hover:text-navy";
   const tab = "flex flex-col items-center gap-1 py-2.5 text-xs font-semibold text-muted-foreground";
   const badge =
     openCount > 0 ? (
@@ -30,14 +32,16 @@ export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children
               to="/"
               className={nav}
               activeOptions={{ exact: true }}
-              activeProps={{ className: "bg-navy-foreground text-navy hover:text-navy" }}
+              activeProps={{ className: navActive }}
+              inactiveProps={{ className: navInactive }}
             >
               Check a message
             </Link>
             <Link
               to="/dashboard"
               className={cn(nav, "inline-flex items-center")}
-              activeProps={{ className: "bg-navy-foreground text-navy hover:text-navy" }}
+              activeProps={{ className: navActive }}
+              inactiveProps={{ className: navInactive }}
             >
               Dashboard {badge}
             </Link>
