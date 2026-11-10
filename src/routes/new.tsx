@@ -37,7 +37,7 @@ function NewMessage() {
     try {
       const data = await submitMessage(source, text);
       const flags = toFlags(data);
-      if (flags.length === 0 || isNoClash(data) && flags.length === 0) {
+      if (flags.length === 0 || isNoClash(data)) {
         setNoClash(true);
       } else if (flags.length === 1) {
         replyCache.set(flags[0].id, flags[0]);
