@@ -1,32 +1,53 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, BookCheck, Check, ClipboardPaste, LayoutDashboard } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, BookOpen, Check, ClipboardPaste, LayoutDashboard } from "lucide-react";
 import type { ReactNode } from "react";
-import { clashLabel, hintFor } from "@/lib/ledger";
+import { clashLabel, fetchFlags, hintFor, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export function Shell({ children }: { children: ReactNode }) {
-  const nav = "rounded-lg px-3 py-2 text-sm font-semibold text-navy-foreground/80 hover:text-navy-foreground";
+export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children: ReactNode; userLabel?: string }) {
+  const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false, retry: 1 });
+  const openCount = q.data?.map(view).filter((f) => f.status === "Open").length ?? 0;
+
+  const nav = "rounded-full px-4 py-2 text-sm font-semibold text-navy-foreground/85 hover:text-navy-foreground";
   const tab = "flex flex-col items-center gap-1 py-2.5 text-xs font-semibold text-muted-foreground";
+  const badge =
+    openCount > 0 ? (
+      <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-highlight px-1 text-xs font-bold text-navy">
+        {openCount}
+      </span>
+    ) : null;
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="bg-header text-navy-foreground shadow-soft">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3.5">
-          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-            <BookCheck className="h-6 w-6 text-highlight" aria-hidden /> Decision Ledger
+      <header className="bg-header text-navy-foreground">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+          <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight font-display">
+            <BookOpen className="h-6 w-6 text-highlight" aria-hidden /> Decision Ledger
           </Link>
-          <nav className="hidden gap-1 md:flex" aria-label="Main">
-            <Link to="/" className={nav} activeOptions={{ exact: true }} activeProps={{ className: "bg-navy-foreground/10 text-highlight" }}>
+          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
+            <Link
+              to="/"
+              className={nav}
+              activeOptions={{ exact: true }}
+              activeProps={{ className: "bg-navy-foreground text-navy hover:text-navy" }}
+            >
               Check a message
             </Link>
-            <Link to="/dashboard" className={nav} activeProps={{ className: "bg-navy-foreground/10 text-highlight" }}>
-              Dashboard
+            <Link
+              to="/dashboard"
+              className={cn(nav, "inline-flex items-center")}
+              activeProps={{ className: "bg-navy-foreground text-navy hover:text-navy" }}
+            >
+              Dashboard {badge}
             </Link>
           </nav>
+          <span className="ml-auto text-sm text-navy-foreground/85">{userLabel}</span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-6 md:pb-10 md:pt-8">{children}</main>
-      <footer className="border-t border-border bg-card pb-20 md:pb-0">
-        <p className="mx-auto max-w-5xl px-4 py-4 text-center text-xs text-muted-foreground">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:pb-10 md:pt-8">{children}</main>
+      <footer className="pb-20 md:pb-0">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-center text-xs text-muted-foreground">
           Demo with made-up data. Workers appear as codes (e.g. W-21). AI proposes. People decide.
         </p>
       </footer>
@@ -37,6 +58,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <Link to="/dashboard" className={tab} activeProps={{ className: "text-primary" }}>
             <LayoutDashboard className="h-5 w-5" aria-hidden /> Dashboard
+            {openCount > 0 && (
+              <span className="absolute ml-16 -mt-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-highlight px-1 text-[10px] font-bold text-navy">
+                {openCount}
+              </span>
+            )}
           </Link>
         </div>
       </nav>
@@ -57,8 +83,8 @@ export function StepProgress({ current }: { current: 1 | 2 | 3 }) {
             <span className="flex items-center gap-2">
               <span
                 className={cn(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-                  active ? "bg-primary text-primary-foreground" : done ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                  active ? "bg-navy text-navy-foreground" : done ? "bg-success text-success-foreground" : "bg-border text-muted-foreground",
                 )}
                 aria-current={active ? "step" : undefined}
               >
@@ -66,7 +92,7 @@ export function StepProgress({ current }: { current: 1 | 2 | 3 }) {
               </span>
               <span className={cn("text-sm font-semibold", active ? "text-navy" : "text-muted-foreground")}>{s}</span>
             </span>
-            {n < steps.length && <span className={cn("mx-2 h-0.5 flex-1 rounded", done ? "bg-success" : "bg-border")} aria-hidden />}
+            {n < steps.length && <span className={cn("mx-3 h-px flex-1", done ? "bg-success" : "bg-border")} aria-hidden />}
           </li>
         );
       })}
@@ -86,11 +112,11 @@ export function Chip({
   title?: string | undefined;
 }) {
   const tones = {
-    amber: "bg-highlight/20 text-highlight-ink",
-    green: "bg-success/15 text-success",
-    red: "bg-danger/12 text-danger",
+    amber: "bg-highlight/25 text-highlight-ink",
+    green: "bg-success/12 text-success",
+    red: "bg-danger/10 text-danger",
     grey: "bg-muted text-muted-foreground",
-    teal: "bg-primary/12 text-primary",
+    teal: "bg-secondary text-secondary-foreground",
   };
   return (
     <span title={title} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", tones[tone], className)}>
