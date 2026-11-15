@@ -193,7 +193,7 @@ export function readResult(data: unknown): Result {
   const sources = [...(payload ? [payload] : []), ...objects];
   const status: ResultStatus = payload
     ? normalizeStatus(pick(payload, STATUS_KEYS))
-    : flags.length
+    : flags[0]
       ? flagResultStatus(flags[0])
       : "UNKNOWN";
   const safety = pickFrom(sources, ["safety_critical", "safetyCritical", "Safety-critical", "Safety critical", "Safety-critical?"]);
