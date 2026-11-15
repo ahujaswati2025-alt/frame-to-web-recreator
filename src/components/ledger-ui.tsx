@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, ClipboardPaste, LayoutDashboard, TriangleAlert } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, ClipboardPaste, Home, LayoutDashboard, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import logoAsset from "@/assets/decision-ledger-logo.png.asset.json";
 import { clashLabel, fetchFlags, hintFor, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children: ReactNode; userLabel?: string }) {
+export function Shell({ children, userLabel = "Neha · HR and L&D", wide = false }: { children: ReactNode; userLabel?: string; wide?: boolean }) {
   const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false, retry: 1 });
   const openCount = q.data?.map(view).filter((f) => f.status === "Open").length ?? 0;
 
@@ -36,6 +36,14 @@ export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children
               activeProps={{ className: navActive }}
               inactiveProps={{ className: navInactive }}
             >
+              Home
+            </Link>
+            <Link
+              to="/check"
+              className={nav}
+              activeProps={{ className: navActive }}
+              inactiveProps={{ className: navInactive }}
+            >
               Check a message
             </Link>
             <Link
@@ -50,15 +58,18 @@ export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children
           <span className="ml-auto text-sm text-navy-foreground/85">{userLabel}</span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:pb-10 md:pt-8">{children}</main>
+      <main className={wide ? "w-full flex-1 pb-20 md:pb-0" : "mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:pb-10 md:pt-8"}>{children}</main>
       <footer className="pb-20 md:pb-0">
         <p className="mx-auto max-w-6xl px-4 py-5 text-center text-xs text-muted-foreground">
-          Demo with made-up data. Workers appear as codes (e.g. W-21). AI proposes. People decide.
+          Team Catalyst · The Decision Ledger. Demo with made-up data only. Workers appear as codes (e.g. W-21). The AI flags clashes; it never gives safety advice or makes decisions.
         </p>
       </footer>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card md:hidden" aria-label="Main">
-        <div className="grid grid-cols-2">
+        <div className="grid grid-cols-3">
           <Link to="/" activeOptions={{ exact: true }} className={tab} activeProps={{ className: "text-primary" }}>
+            <Home className="h-5 w-5" aria-hidden /> Home
+          </Link>
+          <Link to="/check" className={tab} activeProps={{ className: "text-primary" }}>
             <ClipboardPaste className="h-5 w-5" aria-hidden /> Check a message
           </Link>
           <Link to="/dashboard" className={tab} activeProps={{ className: "text-primary" }}>

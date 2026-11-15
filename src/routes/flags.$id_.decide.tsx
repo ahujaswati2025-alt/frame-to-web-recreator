@@ -96,7 +96,7 @@ function Decision() {
               Go to dashboard
             </button>
             <button
-              onClick={() => navigate({ to: "/" })}
+              onClick={() => navigate({ to: "/check" })}
               className="min-h-12 rounded-xl border border-border bg-card px-6 py-3 font-bold text-navy hover:border-navy/50"
             >
               Check another message
