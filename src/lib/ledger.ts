@@ -66,10 +66,161 @@ export function toFlags(data: unknown): Flag[] {
   return [];
 }
 
-export function isNoClash(data: unknown): boolean {
-  if (data == null || data === "") return true;
-  if (Array.isArray(data) && data.length === 0) return true;
-  return JSON.stringify(data).includes('"no_clash":true');
+// ---- result status ----
+// The screen a message-check lands on is decided by the workflow's result status only.
+// Nothing here ever infers a result from a payload being empty or full.
+
+export type ResultStatus = "CLASH" | "CLASH_UNVERIFIED" | "NO_CLASH" | "UNKNOWN";
+
+/** The result-status field. `result_status` is the contract; `status` is the same field
+ *  under the name the live webhook replies with today. */
+const STATUS_KEYS = ["result_status", "resultStatus", "Result status", "Result Status", "status", "Status"];
+
+/** Same field, but safe to read from a stored flag record's `fields`: the ledger's own
+ *  `Status` column holds the decision (Open / Approved / Rejected), not the result. */
+const RECORD_STATUS_KEYS = ["result_status", "resultStatus", "Result status", "Result Status"];
+
+const WRAPPERS = ["json", "output", "result", "data", "body"];
+
+const TRUTHY = new Set(["true", "yes", "y", "1", "✅", "x"]);
+
+export function normalizeStatus(v: unknown): ResultStatus {
+  const s = str(v).trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (s === "CLASH" || s === "CLASH_UNVERIFIED" || s === "NO_CLASH") return s;
+  return "UNKNOWN";
+}
+
+function pick(obj: Record<string, unknown>, keys: string[]): unknown {
+  for (const k of keys) {
+    const v = obj[k];
+    if (v != null && v !== "") return v;
+  }
+  const lower = new Map<string, string>();
+  for (const k of Object.keys(obj)) lower.set(k.toLowerCase(), k);
+  for (const k of keys) {
+    const m = lower.get(k.toLowerCase());
+    if (m) {
+      const v = obj[m];
+      if (v != null && v !== "") return v;
+    }
+  }
+  return undefined;
+}
+
+function pickFrom(sources: Record<string, unknown>[], keys: string[]): unknown {
+  for (const s of sources) {
+    const v = pick(s, keys);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
+/** Find the object that carries the result status, looking through n8n wrappers only.
+ *  A flag record's `fields` are never searched, so the ledger's decision `Status` column
+ *  can never be mistaken for a result status. */
+function findResultPayload(data: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 4) return null;
+  if (Array.isArray(data)) {
+    for (const d of data) {
+      const p = findResultPayload(d, depth + 1);
+      if (p) return p;
+    }
+    return null;
+  }
+  if (!data || typeof data !== "object") return null;
+  const obj = data as Record<string, unknown>;
+  if (pick(obj, STATUS_KEYS) !== undefined) return obj;
+  for (const k of WRAPPERS) {
+    if (k in obj) {
+      const p = findResultPayload(obj[k], depth + 1);
+      if (p) return p;
+    }
+  }
+  return null;
+}
+
+function payloadFlags(payload: Record<string, unknown> | null, data: unknown): Flag[] {
+  if (payload) {
+    const f = pick(payload, ["flags", "Flags", "flag", "records", "record"]);
+    if (f !== undefined) {
+      const arr = toFlags(f);
+      if (arr.length) return arr;
+    }
+    if (isRecord(payload)) return [payload];
+  }
+  return toFlags(data);
+}
+
+export type Result = {
+  status: ResultStatus;
+  clashType: string;
+  summary: string;
+  reason: string;
+  ruleIds: string;
+  quotes: string[];
+  recommendedNextStep: string;
+  safetyCritical: boolean;
+  message: string;
+  statement: string;
+  flags: Flag[];
+};
+
+/** Read a check-a-message reply. The status decides the screen; everything else is detail. */
+export function readResult(data: unknown): Result {
+  const payload = findResultPayload(data);
+  const flags = payloadFlags(payload, data);
+  const fieldSets = flags.map((f) => f.fields);
+  const sources = [...(payload ? [payload] : []), ...fieldSets.slice(0, 3)];
+  const status = normalizeStatus(
+    (payload ? pick(payload, STATUS_KEYS) : undefined) ?? pickFrom(fieldSets, RECORD_STATUS_KEYS),
+  );
+  const safety = pickFrom(sources, ["safety_critical", "safetyCritical", "Safety-critical", "Safety critical", "Safety-critical?"]);
+  return {
+    status,
+    clashType: str(pickFrom(sources, ["clash_type", "clashType", "Clash Type"])),
+    summary: str(pickFrom(sources, ["summary", "Summary"])),
+    reason: str(pickFrom(sources, ["reason", "Reason"])),
+    ruleIds: str(pickFrom(sources, ["rule_ids", "ruleIds", "Rule IDs", "Rule ID"])),
+    quotes: splitQuotes(pickFrom(sources, ["quotes", "Quotes"])),
+    recommendedNextStep: str(
+      pickFrom(sources, ["recommended_next_step", "recommendedNextStep", "Recommended next step", "Recommended Next Step"]),
+    ),
+    safetyCritical: TRUTHY.has(str(safety).trim().toLowerCase()),
+    message: str(pickFrom(sources, ["message", "Message"])),
+    statement: str(pickFrom(sources, ["statement", "statement_text", "Statement Text"])),
+    flags,
+  };
+}
+
+/** A row in the flags table exists because the workflow raised it as a clash, so it reads
+ *  as CLASH unless the row itself carries a result status. */
+export function flagResultStatus(f: Flag): ResultStatus {
+  const v = pick(f.fields, RECORD_STATUS_KEYS);
+  return v === undefined ? "CLASH" : normalizeStatus(v);
+}
+
+/** Merge a stored flag row with the reply that raised it, so the result screen can show
+ *  fields the ledger does not store (summary, recommended next step, rule ids). */
+export function resultForFlag(flag: Flag, cached?: Result): Result {
+  const fields = flag.fields;
+  const first = (a: string, b: string) => (a.trim() ? a : b);
+  const status = cached && cached.status !== "UNKNOWN" ? cached.status : flagResultStatus(flag);
+  return {
+    status,
+    clashType: first(cached?.clashType ?? "", str(pick(fields, ["clash_type", "clashType", "Clash Type"]))),
+    summary: first(cached?.summary ?? "", str(pick(fields, ["summary", "Summary"]))),
+    reason: first(cached?.reason ?? "", str(pick(fields, ["reason", "Reason"]))),
+    ruleIds: first(cached?.ruleIds ?? "", str(pick(fields, ["rule_ids", "ruleIds", "Rule IDs", "Rule ID"]))),
+    quotes: cached?.quotes?.length ? cached.quotes : splitQuotes(pick(fields, ["quotes", "Quotes"])),
+    recommendedNextStep: first(
+      cached?.recommendedNextStep ?? "",
+      str(pick(fields, ["recommended_next_step", "recommendedNextStep", "Recommended next step", "Recommended Next Step"])),
+    ),
+    safetyCritical: cached?.safetyCritical ?? TRUTHY.has(str(pick(fields, ["safety_critical", "Safety-critical", "Safety critical"])).trim().toLowerCase()),
+    message: first(cached?.message ?? "", str(pick(fields, ["message", "Message"]))),
+    statement: first(cached?.statement ?? "", str(pick(fields, ["statement", "statement_text", "Statement Text"]))),
+    flags: [flag],
+  };
 }
 
 export async function submitMessage(source: string, text: string) {
@@ -144,3 +295,5 @@ export type FlagView = ReturnType<typeof view>;
 
 // Keeps the latest submit reply so the detail page can show it immediately.
 export const replyCache = new Map<string, Flag>();
+// Keeps the result of the latest submit reply, keyed by flag id, for the same reason.
+export const resultCache = new Map<string, Result>();
