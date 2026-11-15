@@ -91,7 +91,7 @@ function ClashResult() {
               <div className="rounded-2xl border-2 border-danger bg-card p-5 shadow-soft animate-fade-up sm:p-6">
                 <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-danger">What was said · New instruction</h3>
                 <div className="mt-3 space-y-2">
-                  {r.statement || r.quotes[0] ? <QuoteBox q={r.statement || r.quotes[0]} /> : <p className="text-sm text-muted-foreground">—</p>}
+                  {instruction ? <QuoteBox q={instruction} /> : <p className="text-sm text-muted-foreground">—</p>}
                 </div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-5 shadow-soft animate-fade-up sm:p-6">
@@ -99,10 +99,8 @@ function ClashResult() {
                   What the rule says{r.ruleIds ? ` · ${r.ruleIds}` : ""}
                 </h3>
                 <div className="mt-3 space-y-2">
-                  {r.quotes.filter((qt) => qt !== (r.statement || r.quotes[0])).length ? (
-                    r.quotes
-                      .filter((qt) => qt !== (r.statement || r.quotes[0]))
-                      .map((qt, i) => <QuoteBox key={i} q={qt} />)
+                  {ruleQuotes.length ? (
+                    ruleQuotes.map((qt, i) => <QuoteBox key={i} q={qt} />)
                   ) : (
                     <p className="text-sm text-muted-foreground">—</p>
                   )}
