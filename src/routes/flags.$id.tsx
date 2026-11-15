@@ -28,6 +28,8 @@ function ClashResult() {
   const flag = q.data?.find((f) => f.id === id) ?? replyCache.get(id);
   const r = flag ? resultForFlag(flag, resultCache.get(id)) : null;
   const ledger = flag ? view(flag) : null;
+  const instruction = r ? r.statement || r.quotes[0] || "" : "";
+  const ruleQuotes = r ? r.quotes.filter((qt) => qt !== instruction) : [];
 
   // Anything that is not a confirmed clash gets the same card the paste-in page uses.
   if (r && r.status !== "CLASH") {
