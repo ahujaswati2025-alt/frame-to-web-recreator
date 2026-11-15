@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Result screens
+
+- The card a message-check lands on is chosen by the workflow's result status field only
+  (`result_status`, or `status` as the live webhook names it today) — never by whether the
+  reply or its lists happen to be empty. Green appears only for an exact `NO_CLASH`.
+  Why: an empty reply means "unreadable", not "safe", and a wrong green hides a real clash.
+
