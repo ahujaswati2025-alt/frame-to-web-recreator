@@ -71,9 +71,7 @@ describe("result_status decides the result screen", () => {
   });
 
   it("reads a stored flag row as a clash, and honours a result status stored on the row", () => {
-    expect(flagResultStatus(record({ Status: "Open", "Clash Type": "DIRECT_CONFLICT" })).status ?? flagResultStatus(record({ Status: "Open", "Clash Type": "DIRECT_CONFLICT" }))).toBe(
-      "CLASH",
-    );
+    expect(flagResultStatus(record({ Status: "Open", "Clash Type": "DIRECT_CONFLICT" }))).toBe("CLASH");
     expect(flagResultStatus(record({ result_status: "NO_CLASH", Status: "Open" }))).toBe("NO_CLASH");
     expect(flagResultStatus(record({ result_status: "CLASH_UNVERIFIED", Status: "Open" }))).toBe("CLASH_UNVERIFIED");
   });
