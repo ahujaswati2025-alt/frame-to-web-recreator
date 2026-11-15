@@ -187,13 +187,15 @@ export type Result = {
 
 /** Read a check-a-message reply. The status decides the screen; everything else is detail. */
 export function readResult(data: unknown): Result {
+  const objects = collectObjects(data);
   const payload = findResultPayload(data);
-  const flags = payloadFlags(payload, data);
-  const fieldSets = flags.map((f) => f.fields);
-  const sources = [...(payload ? [payload] : []), ...fieldSets.slice(0, 3)];
-  const status = normalizeStatus(
-    (payload ? pick(payload, STATUS_KEYS) : undefined) ?? pickFrom(fieldSets, RECORD_STATUS_KEYS),
-  );
+  const flags = collectFlags(objects, data);
+  const sources = [...(payload ? [payload] : []), ...objects];
+  const status: ResultStatus = payload
+    ? normalizeStatus(pick(payload, STATUS_KEYS))
+    : flags.length
+      ? flagResultStatus(flags[0])
+      : "UNKNOWN";
   const safety = pickFrom(sources, ["safety_critical", "safetyCritical", "Safety-critical", "Safety critical", "Safety-critical?"]);
   return {
     status,

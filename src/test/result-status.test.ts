@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flagResultStatus, readResult, resultForFlag, type Flag } from "@/lib/ledger";
+import { flagResultStatus, readResult, resultForFlag, view, type Flag } from "@/lib/ledger";
 
 const record = (fields: Record<string, unknown>): Flag => ({ id: "rec1", createdTime: "", fields });
 
@@ -68,6 +68,42 @@ describe("result_status decides the result screen", () => {
   it("finds the status through n8n wrappers", () => {
     expect(readResult([{ json: { result_status: "NO_CLASH" } }]).status).toBe("NO_CLASH");
     expect(readResult({ json: { result_status: "CLASH_UNVERIFIED" } }).status).toBe("CLASH_UNVERIFIED");
+  });
+
+  it("finds clash details nested under a wrapper while the status sits at the top", () => {
+    const r = readResult({
+      status: "CLASH",
+      json: {
+        clash_type: "HIDDEN_DEPENDENCY",
+        summary: "Nested summary",
+        reason: "Nested reason",
+        rule_ids: "R9",
+        quotes: '"nested quote"',
+        recommended_next_step: "Nested next step",
+        safety_critical: true,
+        flags: [{ id: "rec9", fields: { Status: "Open", "Clash Type": "HIDDEN_DEPENDENCY" } }],
+      },
+    });
+
+    expect(r.status).toBe("CLASH");
+    expect(r.summary).toBe("Nested summary");
+    expect(r.reason).toBe("Nested reason");
+    expect(r.ruleIds).toBe("R9");
+    expect(r.recommendedNextStep).toBe("Nested next step");
+    expect(r.quotes).toContain("nested quote");
+    expect(r.safetyCritical).toBe(true);
+    expect(r.flags.map((f) => f.id)).toEqual(["rec9"]);
+  });
+
+  it("reads a row whose Status column holds the result status, and a decision row as a clash", () => {
+    expect(flagResultStatus(record({ Status: "CLASH", "Clash Type": "DIRECT_CONFLICT" }))).toBe("CLASH");
+    expect(flagResultStatus(record({ Status: "NO_CLASH" }))).toBe("NO_CLASH");
+    expect(flagResultStatus(record({ Status: "Open" }))).toBe("CLASH");
+  });
+
+  it("treats a row whose Status column holds the result status as awaiting a decision", () => {
+    expect(view(record({ Status: "CLASH" })).status).toBe("Open");
+    expect(view(record({ Status: "Approved" })).status).toBe("Approved");
   });
 
   it("reads a stored flag row as a clash, and honours a result status stored on the row", () => {
