@@ -139,16 +139,36 @@ function findResultPayload(data: unknown, depth = 0): Record<string, unknown> | 
   return null;
 }
 
-function payloadFlags(payload: Record<string, unknown> | null, data: unknown): Flag[] {
-  if (payload) {
-    const f = pick(payload, ["flags", "Flags", "flag", "records", "record"]);
-    if (f !== undefined) {
-      const arr = toFlags(f);
-      if (arr.length) return arr;
-    }
-    if (isRecord(payload)) return [payload];
+/** Every plain object in the reply, outermost first, so detail fields can sit anywhere
+ *  in it. Reading these never decides the status — only the result status does. */
+function collectObjects(data: unknown, out: Record<string, unknown>[] = [], depth = 0): Record<string, unknown>[] {
+  if (depth > 5) return out;
+  if (Array.isArray(data)) {
+    for (const d of data) collectObjects(d, out, depth + 1);
+    return out;
   }
-  return toFlags(data);
+  if (!data || typeof data !== "object") return out;
+  const obj = data as Record<string, unknown>;
+  out.push(obj);
+  for (const k of Object.keys(obj)) {
+    const v = obj[k];
+    if (v && typeof v === "object") collectObjects(v, out, depth + 1);
+  }
+  return out;
+}
+
+/** Flag rows anywhere in the reply: a top-level list, a `records`/`flags` wrapper, or a
+ *  single record. */
+function collectFlags(objects: Record<string, unknown>[], data: unknown): Flag[] {
+  const found = new Map<string, Flag>();
+  const add = (arr: Flag[]) => arr.forEach((f) => found.set(f.id, f));
+  add(toFlags(data));
+  for (const o of objects) {
+    const v = pick(o, ["flags", "Flags", "flag", "records", "record"]);
+    if (v !== undefined) add(toFlags(v));
+    if (isRecord(o)) add([o]);
+  }
+  return [...found.values()];
 }
 
 export type Result = {
