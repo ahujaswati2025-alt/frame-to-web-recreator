@@ -6,7 +6,7 @@ import { ClashBadge, Chip, ErrorBox, ResultCard, Shell, StepProgress } from "@/c
 import { fetchFlags, HttpError, readResult, replyCache, resultCache, submitMessage, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/check")({
   head: () => ({
     meta: [
       { title: "Check a message — The Decision Ledger" },
