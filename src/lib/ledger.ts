@@ -193,10 +193,14 @@ export function readResult(data: unknown): Result {
 }
 
 /** A row in the flags table exists because the workflow raised it as a clash, so it reads
- *  as CLASH unless the row itself carries a result status. */
+ *  as CLASH unless the row itself carries a result status. The ledger's `Status` column
+ *  holds either a decision (Open / Approved / Rejected) or, for newer rows, the result
+ *  status itself — only the latter is read as a result. */
 export function flagResultStatus(f: Flag): ResultStatus {
-  const v = pick(f.fields, RECORD_STATUS_KEYS);
-  return v === undefined ? "CLASH" : normalizeStatus(v);
+  const explicit = pick(f.fields, RECORD_STATUS_KEYS);
+  if (explicit !== undefined) return normalizeStatus(explicit);
+  const inStatusColumn = normalizeStatus(pick(f.fields, ["Status", "status"]));
+  return inStatusColumn === "UNKNOWN" ? "CLASH" : inStatusColumn;
 }
 
 /** Merge a stored flag row with the reply that raised it, so the result screen can show
@@ -271,10 +275,13 @@ export function view(f: Flag) {
   const x = f.fields;
   const quotes = splitQuotes(x["Quotes"]);
   const statement = str(x["Statement Text"]);
+  const statusColumn = str(x["Status"]);
+  // A row whose Status column still holds the result status has no decision yet.
+  const decided = normalizeStatus(statusColumn) === "UNKNOWN" ? statusColumn : "Open";
   return {
     id: f.id,
     created: f.createdTime ?? "",
-    status: str(x["Status"]) || "Open",
+    status: decided || "Open",
     flagNo: str(x["Flag ID"]),
     confidence: str(x["Confidence"]).toLowerCase(),
     critical: x["Safety-critical"] === true || str(x["Safety-critical"]).toLowerCase() === "true",
