@@ -9,14 +9,14 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as CheckRouteImport } from './routes/check'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as FlagsIdRouteImport } from './routes/flags.$id'
 import { Route as FlagsIdDecideRouteImport } from './routes/flags.$id_.decide'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const CheckRoute = CheckRouteImport.update({
+  id: '/check',
+  path: '/check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -36,34 +36,34 @@ const FlagsIdDecideRoute = FlagsIdDecideRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/check': typeof CheckRoute
   '/dashboard': typeof DashboardRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id/decide': typeof FlagsIdDecideRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/check': typeof CheckRoute
   '/dashboard': typeof DashboardRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id/decide': typeof FlagsIdDecideRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/check': typeof CheckRoute
   '/dashboard': typeof DashboardRoute
   '/flags/$id': typeof FlagsIdRoute
   '/flags/$id_/decide': typeof FlagsIdDecideRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
+  fullPaths: '/check' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
-  id: '__root__' | '/' | '/dashboard' | '/flags/$id' | '/flags/$id_/decide'
+  to: '/check' | '/dashboard' | '/flags/$id' | '/flags/$id/decide'
+  id: '__root__' | '/check' | '/dashboard' | '/flags/$id' | '/flags/$id_/decide'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  CheckRoute: typeof CheckRoute
   DashboardRoute: typeof DashboardRoute
   FlagsIdRoute: typeof FlagsIdRoute
   FlagsIdDecideRoute: typeof FlagsIdDecideRoute
@@ -71,11 +71,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/check': {
+      id: '/check'
+      path: '/check'
+      fullPath: '/check'
+      preLoaderRoute: typeof CheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -103,7 +103,7 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  CheckRoute: CheckRoute,
   DashboardRoute: DashboardRoute,
   FlagsIdRoute: FlagsIdRoute,
   FlagsIdDecideRoute: FlagsIdDecideRoute,
