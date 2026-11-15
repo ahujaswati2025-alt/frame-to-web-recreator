@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Check, ClipboardPaste, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, ClipboardPaste, LayoutDashboard, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import logoAsset from "@/assets/decision-ledger-logo.png.asset.json";
-import { clashLabel, fetchFlags, hintFor, view } from "@/lib/ledger";
+import { clashLabel, fetchFlags, hintFor, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
 export function Shell({ children, userLabel = "Neha · HR and L&D" }: { children: ReactNode; userLabel?: string }) {
@@ -187,4 +187,130 @@ export function ErrorBox({ code, onRetry }: { code: number | string; onRetry?: (
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-muted", className)} />;
+}
+
+/**
+ * The result of checking a message. Which card appears is decided by the result status
+ * only: CLASH (red), CLASH_UNVERIFIED (amber), NO_CLASH (green), anything else or missing
+ * (amber "could not read"). Green never appears unless the status is exactly NO_CLASH.
+ */
+export function ResultCard({ result, pastedText, className }: { result: Result; pastedText?: string; className?: string }) {
+  if (result.status === "NO_CLASH") {
+    return (
+      <div
+        role="status"
+        className={cn(
+          "flex items-center gap-3 rounded-xl border border-success/40 bg-success/10 p-5 font-semibold text-success animate-slide-down",
+          className,
+        )}
+      >
+        <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden /> No clash found. The message was saved to the ledger.
+      </div>
+    );
+  }
+
+  if (result.status === "CLASH_UNVERIFIED") {
+    return (
+      <div
+        role="status"
+        className={cn("rounded-2xl border-2 border-highlight bg-highlight/12 p-5 shadow-soft animate-slide-down sm:p-6", className)}
+      >
+        <div className="flex items-start gap-3">
+          <TriangleAlert className="mt-0.5 h-7 w-7 shrink-0 text-highlight-ink" aria-hidden />
+          <div className="min-w-0 space-y-3">
+            <h3 className="font-display text-xl font-bold text-highlight-ink">Possible clash, needs manual review</h3>
+            {pastedText && (
+              <p className="whitespace-pre-line rounded-xl bg-quote p-4 text-sm italic text-foreground">"{pastedText}"</p>
+            )}
+            {result.summary && <p className="text-sm font-semibold text-navy">{result.summary}</p>}
+            {result.reason && <p className="whitespace-pre-line text-sm text-foreground">{result.reason}</p>}
+            <p className="text-sm font-semibold text-highlight-ink">
+              This was logged in the ledger but not raised as a flag because its quotes could not be verified.
+            </p>
+            {result.safetyCritical && (
+              <p className="rounded-lg bg-highlight/25 p-3 text-sm font-bold text-highlight-ink">
+                This may involve a safety rule. Please check with the Safety Officer.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (result.status === "CLASH") {
+    const flag = result.flags[0];
+    return (
+      <div
+        role="status"
+        className={cn("overflow-hidden rounded-2xl border-2 border-danger bg-card shadow-soft animate-slide-down", className)}
+      >
+        <div className="flex flex-wrap items-center gap-3 bg-danger p-5 text-danger-foreground">
+          <TriangleAlert className="h-8 w-8 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <h3 className="font-display text-xl font-bold sm:text-2xl">Clash found</h3>
+            {result.clashType && <p className="mt-0.5 text-sm font-semibold">{clashLabel(result.clashType)}</p>}
+          </div>
+          {result.safetyCritical && (
+            <span className="ml-auto shrink-0 rounded-full bg-danger-foreground px-3 py-1 text-xs font-bold text-danger">
+              Safety-critical
+            </span>
+          )}
+        </div>
+        <div className="space-y-4 p-5 sm:p-6">
+          {result.summary && <p className="font-semibold text-navy">{result.summary}</p>}
+          {result.reason && (
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Why this is a clash</h4>
+              <p className="mt-1 whitespace-pre-line text-foreground">{result.reason}</p>
+            </div>
+          )}
+          {result.ruleIds && (
+            <p className="text-sm">
+              <span className="font-bold text-navy">Rules:</span> {result.ruleIds}
+            </p>
+          )}
+          {result.quotes.length > 0 && (
+            <ul className="space-y-2">
+              {result.quotes.map((q, i) => (
+                <li key={i} className="whitespace-pre-line rounded-xl bg-quote p-4 italic text-foreground">
+                  "{q}"
+                </li>
+              ))}
+            </ul>
+          )}
+          {result.recommendedNextStep && (
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Recommended next step</h4>
+              <p className="mt-1 font-semibold text-navy">{result.recommendedNextStep}</p>
+            </div>
+          )}
+          {flag && (
+            <Link
+              to="/flags/$id"
+              params={{ id: flag.id }}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-primary-foreground shadow-soft hover:opacity-90"
+            >
+              Open the clash <ArrowRight className="h-5 w-5" aria-hidden />
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="alert"
+      className={cn("rounded-2xl border-2 border-highlight bg-highlight/12 p-5 shadow-soft animate-slide-down sm:p-6", className)}
+    >
+      <div className="flex items-start gap-3">
+        <TriangleAlert className="mt-0.5 h-7 w-7 shrink-0 text-highlight-ink" aria-hidden />
+        <div>
+          <h3 className="font-display text-xl font-bold text-highlight-ink">Could not read the result</h3>
+          <p className="mt-1 text-sm text-foreground">The reply did not say whether this message clashes. Please try again.</p>
+        </div>
+      </div>
+    </div>
+  );
 }

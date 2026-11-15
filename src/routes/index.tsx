@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
-import { ClashBadge, Chip, ErrorBox, Shell, StepProgress } from "@/components/ledger-ui";
-import { fetchFlags, HttpError, isNoClash, replyCache, submitMessage, toFlags, view, type Flag } from "@/lib/ledger";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { ClashBadge, Chip, ErrorBox, ResultCard, Shell, StepProgress } from "@/components/ledger-ui";
+import { fetchFlags, HttpError, readResult, replyCache, resultCache, submitMessage, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -64,26 +64,32 @@ function PasteIn() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<number | string | null>(null);
-  const [noClash, setNoClash] = useState(false);
-  const [many, setMany] = useState<Flag[] | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [many, setMany] = useState<Result | null>(null);
 
   async function submit() {
     setLoading(true);
     setErr(null);
-    setNoClash(false);
+    setResult(null);
     setMany(null);
     try {
-      const data = await submitMessage(source, text);
-      const flags = toFlags(data);
-      if (flags.length === 0 || isNoClash(data)) {
-        setNoClash(true);
-      } else if (flags.length === 1 && flags[0]) {
-        replyCache.set(flags[0].id, flags[0]);
-        navigate({ to: "/flags/$id", params: { id: flags[0].id } });
-      } else {
-        flags.forEach((f) => replyCache.set(f.id, f));
-        setMany(flags);
+      const r = readResult(await submitMessage(source, text));
+      if (r.status === "CLASH" && r.flags.length === 1 && r.flags[0]) {
+        const f = r.flags[0];
+        replyCache.set(f.id, f);
+        resultCache.set(f.id, r);
+        navigate({ to: "/flags/$id", params: { id: f.id } });
+        return;
       }
+      if (r.status === "CLASH" && r.flags.length > 1) {
+        r.flags.forEach((f) => {
+          replyCache.set(f.id, f);
+          resultCache.set(f.id, r);
+        });
+        setMany(r);
+        return;
+      }
+      setResult(r);
     } catch (e) {
       setErr(e instanceof HttpError ? e.code : "Error");
     } finally {
@@ -175,11 +181,7 @@ function PasteIn() {
             </div>
           )}
 
-          {noClash && (
-            <div role="status" className="mt-5 flex items-center gap-3 rounded-xl border border-success/40 bg-success/10 p-5 font-semibold text-success animate-slide-down">
-              <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden /> No clash found. The message was saved to the ledger.
-            </div>
-          )}
+          {result && <ResultCard result={result} pastedText={result.statement || text} className="mt-5" />}
         </div>
 
         <aside className="space-y-5">
@@ -195,7 +197,7 @@ function PasteIn() {
         <div className="mt-8 space-y-4">
           <h2 className="font-display text-xl font-bold text-navy">Several clashes were found</h2>
           <ul className="space-y-3">
-            {many.map((flag) => {
+            {many.flags.map((flag) => {
               const f = view(flag);
               return (
                 <li key={f.id} className="animate-fade-up">
