@@ -33,59 +33,78 @@ function Dashboard() {
   });
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
+  const [kpiFilter, setKpiFilter] = useState<"open" | "critical" | "approved" | "rejected" | null>(null);
   const all = useMemo(() => q.data?.map(view) ?? null, [q.data]);
 
   const openRows = useMemo(() => {
     if (!all) return [];
     const s = search.trim().toLowerCase();
     let r = all.filter((f) => f.status === "Open");
+    if (kpiFilter === "critical") r = r.filter((f) => f.critical);
     if (type) r = r.filter((f) => f.clashType === type);
     if (s) r = r.filter((f) => (f.rawQuotes + " " + f.statement + " " + f.reason).toLowerCase().includes(s));
     return r.sort((a, b) => (a.critical !== b.critical ? (a.critical ? -1 : 1) : time(b.created) - time(a.created)));
-  }, [all, search, type]);
+  }, [all, search, type, kpiFilter]);
 
-  const history = useMemo(
-    () => (all ?? []).filter((f) => f.status === "Approved" || f.status === "Rejected").sort((a, b) => time(b.decidedOn || b.created) - time(a.decidedOn || a.created)),
-    [all],
-  );
+  const history = useMemo(() => {
+    let r = (all ?? []).filter((f) => f.status === "Approved" || f.status === "Rejected");
+    if (kpiFilter === "approved") r = r.filter((f) => f.status === "Approved");
+    if (kpiFilter === "rejected") r = r.filter((f) => f.status === "Rejected");
+    return r.sort((a, b) => time(b.decidedOn || b.created) - time(a.decidedOn || a.created));
+  }, [all, kpiFilter]);
 
   const open = all?.filter((f) => f.status === "Open");
   const count = (st: string) => (all ? all.filter((f) => f.status === st).length : null);
 
   const tiles = [
     {
+      key: "open" as const,
       label: "Open clashes",
       value: open ? open.length : null,
       icon: AlertTriangle,
       num: "text-danger",
       tint: "bg-danger/10 text-danger",
       accent: "bg-danger",
+      ring: "ring-2 ring-danger/60",
     },
     {
+      key: "critical" as const,
       label: "Safety-critical",
       value: open ? open.filter((f) => f.critical).length : null,
       icon: ShieldAlert,
       num: "text-danger",
       tint: "bg-danger/10 text-danger",
       accent: "bg-danger",
+      ring: "ring-2 ring-danger/60",
     },
     {
+      key: "approved" as const,
       label: "Approved",
       value: count("Approved"),
       icon: CheckCircle2,
       num: "text-success",
       tint: "bg-success/12 text-success",
       accent: "bg-success",
+      ring: "ring-2 ring-success/60",
     },
     {
+      key: "rejected" as const,
       label: "Rejected",
       value: count("Rejected"),
       icon: XCircle,
       num: "text-danger/70",
       tint: "bg-danger/6 text-danger/70",
       accent: "bg-danger/50",
+      ring: "ring-2 ring-danger/50",
     },
   ];
+
+  const FILTER_LABELS: Record<string, string> = {
+    open: "Open clashes only",
+    critical: "Safety-critical open clashes only",
+    approved: "Approved decisions only",
+    rejected: "Rejected decisions only",
+  };
 
   return (
     <Shell>
@@ -117,29 +136,54 @@ function Dashboard() {
         </div>
       )}
 
-      <div className="mt-6 grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div
-            key={t.label}
-            className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft animate-fade-up transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift sm:p-5"
-          >
-            <span className={cn("absolute inset-y-0 left-0 w-1", t.accent)} aria-hidden />
-            <div className="flex items-center justify-between gap-2">
-              <span className={cn("inline-flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105", t.tint)}>
-                <t.icon className="h-5 w-5" aria-hidden />
-              </span>
-            </div>
-            {t.value === null ? (
-              <Skeleton className="mt-3 h-9 w-12" />
-            ) : (
-              <p className={cn("mt-3 font-display text-3xl font-bold leading-none tracking-tight sm:text-4xl", t.num)}>{t.value}</p>
-            )}
-            <p className="mt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm sm:normal-case sm:tracking-normal">
-              {t.label}
-            </p>
-          </div>
-        ))}
+      <div className="mt-6 grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-4" role="group" aria-label="Filter by status">
+        {tiles.map((t) => {
+          const selected = kpiFilter === t.key;
+          return (
+            <button
+              key={t.label}
+              type="button"
+              onClick={() => setKpiFilter(selected ? null : t.key)}
+              aria-pressed={selected}
+              className={cn(
+                "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-card p-4 text-left shadow-soft animate-fade-up transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift sm:p-5",
+                selected ? cn("border-transparent", t.ring) : "border-border",
+              )}
+            >
+              <span className={cn("absolute inset-y-0 left-0 w-1", t.accent)} aria-hidden />
+              <div className="flex items-center justify-between gap-2">
+                <span className={cn("inline-flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105", t.tint)}>
+                  <t.icon className="h-5 w-5" aria-hidden />
+                </span>
+                {selected && <CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden />}
+              </div>
+              {t.value === null ? (
+                <Skeleton className="mt-3 h-9 w-12" />
+              ) : (
+                <p className={cn("mt-3 font-display text-3xl font-bold leading-none tracking-tight sm:text-4xl", t.num)}>{t.value}</p>
+              )}
+              <p className="mt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm sm:normal-case sm:tracking-normal">
+                {t.label}
+              </p>
+            </button>
+          );
+        })}
       </div>
+
+      {kpiFilter && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-soft animate-fade-up" role="status">
+          <p className="text-sm font-semibold text-navy">
+            Showing: <span className="text-muted-foreground">{FILTER_LABELS[kpiFilter]}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setKpiFilter(null)}
+            className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-muted px-3 py-1.5 text-sm font-semibold text-navy hover:bg-accent"
+          >
+            <XCircle className="h-4 w-4" aria-hidden /> Clear filter
+          </button>
+        </div>
+      )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-6">
