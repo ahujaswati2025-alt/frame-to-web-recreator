@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ArrowRight, PartyPopper, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, PartyPopper, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { Chip, ErrorBox, Shell, Skeleton, statusTone } from "@/components/ledger-ui";
 import { CLASH_LABELS, clashLabel, fetchFlags, formatIN, HttpError, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -53,10 +53,38 @@ function Dashboard() {
   const count = (st: string) => (all ? all.filter((f) => f.status === st).length : null);
 
   const tiles = [
-    { label: "Open clashes", value: open ? open.length : null, num: "text-danger", box: "border-danger" },
-    { label: "Safety-critical, waiting for R. Mehta", value: open ? open.filter((f) => f.critical).length : null, num: "text-danger", box: "border-border" },
-    { label: "Approved", value: count("Approved"), num: "text-success", box: "border-border" },
-    { label: "Rejected", value: count("Rejected"), num: "text-navy", box: "border-border" },
+    {
+      label: "Open clashes",
+      value: open ? open.length : null,
+      icon: AlertTriangle,
+      num: "text-danger",
+      tint: "bg-danger/10 text-danger",
+      accent: "bg-danger",
+    },
+    {
+      label: "Safety-critical",
+      value: open ? open.filter((f) => f.critical).length : null,
+      icon: ShieldAlert,
+      num: "text-danger",
+      tint: "bg-danger/10 text-danger",
+      accent: "bg-danger",
+    },
+    {
+      label: "Approved",
+      value: count("Approved"),
+      icon: CheckCircle2,
+      num: "text-success",
+      tint: "bg-success/12 text-success",
+      accent: "bg-success",
+    },
+    {
+      label: "Rejected",
+      value: count("Rejected"),
+      icon: XCircle,
+      num: "text-danger/70",
+      tint: "bg-danger/6 text-danger/70",
+      accent: "bg-danger/50",
+    },
   ];
 
   return (
@@ -89,11 +117,26 @@ function Dashboard() {
         </div>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className={cn("rounded-2xl border-2 bg-card p-4 shadow-soft animate-fade-up sm:p-5", t.box)}>
-            {t.value === null ? <Skeleton className="h-9 w-12" /> : <p className={cn("font-display text-4xl font-bold", t.num)}>{t.value}</p>}
-            <p className="mt-1 text-sm text-muted-foreground">{t.label}</p>
+          <div
+            key={t.label}
+            className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft animate-fade-up transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift sm:p-5"
+          >
+            <span className={cn("absolute inset-y-0 left-0 w-1", t.accent)} aria-hidden />
+            <div className="flex items-center justify-between gap-2">
+              <span className={cn("inline-flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105", t.tint)}>
+                <t.icon className="h-5 w-5" aria-hidden />
+              </span>
+            </div>
+            {t.value === null ? (
+              <Skeleton className="mt-3 h-9 w-12" />
+            ) : (
+              <p className={cn("mt-3 font-display text-3xl font-bold leading-none tracking-tight sm:text-4xl", t.num)}>{t.value}</p>
+            )}
+            <p className="mt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm sm:normal-case sm:tracking-normal">
+              {t.label}
+            </p>
           </div>
         ))}
       </div>
