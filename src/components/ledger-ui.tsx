@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, Check, CheckCircle2, ClipboardPaste, Home, LayoutDashboard, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
-import logoAsset from "@/assets/decision-ledger-logo.png.asset.json";
+import logoAsset from "@/assets/decision-ledger-logo-new.png.asset.json";
 import { clashLabel, fetchFlags, hintFor, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
