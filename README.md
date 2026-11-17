@@ -1,26 +1,23 @@
-# Frame To Web Recreator
+# The Decision Ledger
 
-Implement exactly the screenshot and nothing else
+**Team Catalyst** · GenAI Hackathon · Track: HR / L&D
 
-This project was built with [Lovable](https://lovable.dev).
+**AI proposes. People decide.**
 
-**Live app**: https://frame-to-web-recreator.lovable.app
+The Decision Ledger helps construction-site HR and safety teams catch instructions that clash with safety and training rules, before work starts.
 
-## Build with Lovable
+- Every instruction (WhatsApp message, email, meeting note, training record) is logged with who said it and when.
+- AI checks each new instruction against earlier ones and the site rules, and flags any clash, quoting the exact lines.
+- The safety officer always makes the final decision (Allow or Block). Nothing is approved automatically.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/9ca96516-cbe9-43e9-a126-9ad303e528db).
+## Built with
+- **Lovable** – the app screens
+- **n8n** – the workflows (Main, Get flags, Decide)
+- **Groq API** – the AI that finds clashes
+- **Airtable** – the ledger (Ledger, Flags, Dropped Flags)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Live app
+https://frame-to-web-recreator.lovable.app
 
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+## Note
+All data is made up for this demo. Workers appear only as codes (e.g. W-21). The tool never scores or ranks people.
