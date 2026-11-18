@@ -21,3 +21,5 @@ https://frame-to-web-recreator.lovable.app
 
 ## Note
 All data is made up for this demo. Workers appear only as codes (e.g. W-21). The tool never scores or ranks people.
+
+
