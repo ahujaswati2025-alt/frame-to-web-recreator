@@ -1,7 +1,6 @@
 import { DECIDE_URL, FLAGS_URL, LEDGER_URL, SUBMIT_URL } from "@/config";
 import { buildMessagePayload, noteSchema } from "@/lib/message-input";
 import { z } from "zod";
-import { isValid, parse } from "date-fns";
 
 export type Flag = {
   id: string;
@@ -272,34 +271,53 @@ export function decisionError(data: unknown): string {
   return failed ? str(failed["message"]) || "The workflow did not record this decision." : "";
 }
 
-function messageTime(row: LedgerMessage): number {
-  for (const value of [row.created, row.date]) {
-    for (const pattern of ["dd/MM/yyyy HH:mm", "dd/MM/yyyy", "dd MMM yyyy"]) {
-      const date = parse(value, pattern, new Date(2000, 0, 1));
-      if (isValid(date)) return date.getTime();
-    }
-    const iso = Date.parse(value);
-    if (Number.isFinite(iso)) return iso;
-  }
-  return 0;
-}
+export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string };
+export type LedgerReply = { count: number; rows: LedgerMessage[] };
 
-export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string; created: string };
-export function toLedgerMessages(data: unknown): LedgerMessage[] {
-  if (Array.isArray(data)) return data.flatMap(toLedgerMessages).sort((a, b) => messageTime(b) - messageTime(a));
-  if (!data || typeof data !== "object") return [];
+function toLedgerRow(data: unknown): LedgerMessage | null {
+  if (!data || typeof data !== "object") return null;
   const row = data as Record<string, unknown>;
-  for (const key of ["records", "messages", "ledger", "data", "json"]) {
-    if (row[key] && typeof row[key] === "object") return toLedgerMessages(row[key]);
-  }
-  const fields = row["fields"] && typeof row["fields"] === "object" ? row["fields"] as Record<string, unknown> : row;
-  const message = pick(fields, ["Text", "message", "statement_text", "Statement Text"]);
+  const fields = row["fields"] && typeof row["fields"] === "object" ? (row["fields"] as Record<string, unknown>) : row;
   const id = pick(fields, ["Statement ID", "statement_id", "id"]);
-  if (message === undefined || id === undefined) throw new HttpError("Format", "The saved-message response is missing its ID or text.");
-  return [{ id: str(id), message: str(message), date: str(pick(fields, ["Date", "date"])), speaker: str(pick(fields, ["Speaker", "speaker"])), role: str(pick(fields, ["Role", "role"])), source: str(pick(fields, ["Source", "source"])), status: str(pick(fields, ["Status", "status", "result_status"])), created: str(pick(row, ["createdTime", "created_at"]) || pick(fields, ["created_at", "Date", "date"])) }];
+  const message = pick(fields, ["Text", "message", "statement_text", "Statement Text"]);
+  if (id === undefined && message === undefined) return null;
+  return {
+    id: str(id),
+    message: str(message),
+    date: str(pick(fields, ["Date", "date"])),
+    speaker: str(pick(fields, ["Speaker", "speaker"])),
+    role: str(pick(fields, ["Role", "role"])),
+    source: str(pick(fields, ["Source", "source"])),
+    status: str(pick(fields, ["Status", "status"])),
+  };
 }
 
-export async function fetchLedger(): Promise<LedgerMessage[]> {
+/** Read the ledger reply ({ count, rows }). Rows keep the exact order received. */
+export function toLedgerMessages(data: unknown): LedgerReply {
+  const toRows = (list: unknown[]): LedgerMessage[] =>
+    list.flatMap((d) => {
+      const row = toLedgerRow(d);
+      return row ? [row] : [];
+    });
+  if (Array.isArray(data)) {
+    const rows = toRows(data);
+    return { count: rows.length, rows };
+  }
+  if (!data || typeof data !== "object") return { count: 0, rows: [] };
+  const obj = data as Record<string, unknown>;
+  if (Array.isArray(obj["rows"])) {
+    const rows = toRows(obj["rows"]);
+    const count = typeof obj["count"] === "number" ? obj["count"] : rows.length;
+    return { count, rows };
+  }
+  for (const key of ["records", "messages", "ledger", "data", "json"]) {
+    if (obj[key] && typeof obj[key] === "object") return toLedgerMessages(obj[key]);
+  }
+  const single = toLedgerRow(obj);
+  return single ? { count: 1, rows: [single] } : { count: 0, rows: [] };
+}
+
+export async function fetchLedger(): Promise<LedgerReply> {
   if (!LEDGER_URL) throw new HttpError("Configuration", "The saved-message connection is not configured yet.");
   return toLedgerMessages(await request(LEDGER_URL, { method: "GET" }));
 }

@@ -83,12 +83,13 @@ describe("safety-critical decision contract", () => {
 });
 
 describe("saved messages", () => {
-  it("uses actual saved ledger fields and sorts newest first", () => {
-    const rows = toLedgerMessages({ records: [
-      { fields: { "Statement ID": "DL-81", Date: "2026-11-21", Text: "Earlier message", Speaker: "Neha", Role: "HR/L&D", Source: "Email", Status: "Closed" } },
-      { fields: { "Statement ID": "DL-82", Date: "2026-11-22", Text: "Newest message", Speaker: "S. Khan", Role: "Site Supervisor", Source: "WhatsApp", Status: "Open" } },
+  it("reads the ledger reply and keeps the received order", () => {
+    const reply = toLedgerMessages({ count: 2, rows: [
+      { "Statement ID": "DL-82", Date: "2026-11-22T00:00:00.000Z", Text: "Newest message", Speaker: "S. Khan", Role: "Site Supervisor", Source: "WhatsApp", Status: "Open" },
+      { "Statement ID": "DL-81", Date: "2026-11-21T00:00:00.000Z", Text: "Earlier message", Speaker: "Neha", Role: "HR and L&D", Source: "Email", Status: "Closed" },
     ] });
-    expect(rows.map((row) => row.id)).toEqual(["DL-82", "DL-81"]);
-    expect(rows[0]).toMatchObject({ speaker: "S. Khan", role: "Site Supervisor", source: "WhatsApp", message: "Newest message", status: "Open" });
+    expect(reply.count).toBe(2);
+    expect(reply.rows.map((row) => row.id)).toEqual(["DL-82", "DL-81"]);
+    expect(reply.rows[0]).toMatchObject({ speaker: "S. Khan", role: "Site Supervisor", source: "WhatsApp", message: "Newest message", status: "Open" });
   });
 });
