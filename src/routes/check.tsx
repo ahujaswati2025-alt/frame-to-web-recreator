@@ -1,9 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, CalendarIcon, Loader2 } from "lucide-react";
+import { format } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { messageSchema, ROLES, SOURCES } from "@/lib/message-input";
 import { ClashBadge, Chip, ErrorBox, ResultCard, Shell, StepProgress } from "@/components/ledger-ui";
-import { fetchFlags, HttpError, readResult, replyCache, resultCache, submitMessage, view, type Result } from "@/lib/ledger";
+import { fetchFlags, HttpError, readResult, replyCache, resultCache, submissionFeedback, submitMessage, view, type Result } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/check")({
@@ -20,10 +25,7 @@ export const Route = createFileRoute("/check")({
   component: PasteIn,
 });
 
-const SOURCES = ["WhatsApp", "Email", "Safety meeting", "Training record"];
-
-const EXAMPLE = `Text: Crew C ko live panel ka kaam aaj se start karne do. LOTO training baad mein complete kar lenge.
-Speaker: Neha, Role: HR/L&D, Date: 24 Oct 2026`;
+const EXAMPLE = "Let Crew C start work on the live panel today. LOTO training will be completed later.";
 
 const short = (s: string) => (s.length > 40 ? s.slice(0, 40) + "…" : s);
 
@@ -62,19 +64,37 @@ function PasteIn() {
   const navigate = useNavigate();
   const [source, setSource] = useState<string>("WhatsApp");
   const [text, setText] = useState("");
+  const [speaker, setSpeaker] = useState("");
+  const [role, setRole] = useState("");
+  const [date, setDate] = useState<Date>();
+  const [dateOpen, setDateOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [feedback, setFeedback] = useState({ errorMessage: "", statementId: "" });
+  useEffect(() => { setDate(new Date()); }, []);
+  const validation = messageSchema.safeParse({ message: text, speaker, role, date, source });
+  const errors = attempted && !validation.success ? validation.error.flatten().fieldErrors : {};
+  const fieldError = (name: keyof typeof errors) => errors[name]?.[0] ? <p id={`${name}-error`} role="alert" className="mt-1 text-sm font-semibold text-danger">{errors[name]?.[0]}</p> : null;
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<number | string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [many, setMany] = useState<Result | null>(null);
 
   async function submit() {
+    setAttempted(true);
+    if (!validation.success || loading) return;
     setLoading(true);
     setErr(null);
     setResult(null);
     setMany(null);
+    setFeedback({ errorMessage: "", statementId: "" });
     try {
-      const r = readResult(await submitMessage(source, text));
-      if (r.status === "CLASH" && r.flags.length === 1 && r.flags[0]) {
+      const reply = await submitMessage(validation.data);
+      const saved = submissionFeedback(reply);
+      setFeedback(saved);
+      if (saved.errorMessage) return;
+      const r = readResult(reply);
+      r.flags.forEach((flag) => { replyCache.set(flag.id, flag); resultCache.set(flag.id, r); });
+      if (!saved.statementId && r.status === "CLASH" && r.flags.length === 1 && r.flags[0]) {
         const f = r.flags[0];
         replyCache.set(f.id, f);
         resultCache.set(f.id, r);
@@ -106,11 +126,13 @@ function PasteIn() {
           <h1 className="font-display text-3xl font-bold tracking-tight text-navy sm:text-4xl">Paste a site message</h1>
           <p className="mt-2 text-muted-foreground">We'll check it against earlier instructions and the safety rules.</p>
 
+          <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+
           <fieldset className="mt-6">
             <legend className="mb-2 text-sm font-bold text-navy">Where did this message come from?</legend>
             <div className="flex flex-wrap gap-2.5">
               {SOURCES.map((s) => (
-                <button
+                <Button
                   key={s}
                   type="button"
                   onClick={() => setSource(s)}
@@ -121,52 +143,90 @@ function PasteIn() {
                   )}
                 >
                   {s}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
 
           <div className="mt-5">
             <label htmlFor="paste" className="mb-1 block text-sm font-bold text-navy">
-              Message
+              Message (required)
             </label>
             <textarea
               id="paste"
               rows={5}
+              required
+              maxLength={10000}
+              aria-invalid={Boolean(errors.message)}
+              aria-describedby={errors.message ? "message-error" : undefined}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Text: ... Speaker: ..., Role: ..., Date: ..."
+              placeholder="Enter the site instruction…"
               className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
             />
+            {fieldError("message")}
+          </div>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="speaker" className="mb-1 block text-sm font-bold text-navy">Speaker (required)</label>
+              <input id="speaker" required maxLength={100} value={speaker} onChange={(event) => setSpeaker(event.target.value)} aria-invalid={Boolean(errors.speaker)} aria-describedby={errors.speaker ? "speaker-error" : undefined} className="min-h-12 w-full rounded-xl border border-input bg-card px-4 py-3 focus:outline-none focus:ring-2 focus:ring-ring" />
+              {fieldError("speaker")}
+            </div>
+            <div>
+              <label htmlFor="role" className="mb-1 block text-sm font-bold text-navy">Role (required)</label>
+              <select id="role" required value={role} onChange={(event) => setRole(event.target.value)} aria-invalid={Boolean(errors.role)} aria-describedby={errors.role ? "role-error" : undefined} className="min-h-12 w-full rounded-xl border border-input bg-card px-3 py-3">
+                <option value="">Select a role…</option>
+                {ROLES.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              {fieldError("role")}
+            </div>
+            <div>
+              <label htmlFor="message-date" className="mb-1 block text-sm font-bold text-navy">Date (required)</label>
+              <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                <PopoverTrigger asChild>
+                  <Button id="message-date" type="button" variant="outline" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} className="min-h-12 w-full justify-start rounded-xl font-normal">
+                    <CalendarIcon aria-hidden /> {date ? format(date, "dd MMM yyyy") : "Select a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={date} onSelect={(value) => { setDate(value); setDateOpen(false); }} className="p-3 pointer-events-auto" />
+                </PopoverContent>
+              </Popover>
+              {fieldError("date")}
+            </div>
           </div>
 
           <div className="mt-4 rounded-xl bg-muted p-4 text-sm">
-            <p className="text-muted-foreground">
-              <span className="font-bold text-navy">How to paste</span>{" "}
-              <span className="font-mono text-xs">Text: &lt;message&gt; · Speaker: &lt;name&gt;, Role: &lt;role&gt;, Date: &lt;DD Mon YYYY&gt;</span>
-            </p>
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setText(EXAMPLE);
                 setSource("WhatsApp");
+                setSpeaker("Neha");
+                setRole("HR and L&D");
+                setDate(new Date());
               }}
               className="mt-3 min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-navy hover:border-navy/50"
             >
               Use example
-            </button>
+            </Button>
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-4">
-            <button
-              onClick={submit}
-              disabled={!text.trim() || loading}
+            <Button
+              type="submit"
+              disabled={loading}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-primary-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Check for clashes <ArrowRight className="h-5 w-5" aria-hidden />
-            </button>
+            </Button>
             <p className="text-sm text-muted-foreground">Takes under a minute. Nothing is ever overwritten.</p>
           </div>
+          </form>
+
+          {feedback.errorMessage && <div role="alert" className="mt-5 text-sm font-semibold text-danger"><p>{feedback.errorMessage}</p><p>Not saved</p></div>}
+          {feedback.statementId && <p role="status" className="mt-5 font-semibold text-navy">Saved to the ledger as {feedback.statementId}</p>}
 
           {loading && (
             <div role="status" className="mt-5 flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/50 p-8 text-center">

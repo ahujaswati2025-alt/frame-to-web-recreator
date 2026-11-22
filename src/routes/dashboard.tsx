@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowRight, CheckCircle2, PartyPopper, RefreshCw, Shield
 import { Chip, ErrorBox, Shell, Skeleton, statusTone } from "@/components/ledger-ui";
 import { CLASH_LABELS, clashLabel, fetchFlags, formatIN, HttpError, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { AllMessages } from "@/components/all-messages";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -185,6 +187,12 @@ function Dashboard() {
         </div>
       )}
 
+      <Tabs defaultValue="clashes" className="mt-6">
+        <TabsList className="h-auto min-h-11 flex-wrap">
+          <TabsTrigger value="clashes">Clashes &amp; decisions</TabsTrigger>
+          <TabsTrigger value="messages">All messages</TabsTrigger>
+        </TabsList>
+        <TabsContent value="clashes">
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-6">
           <h2 className="font-display text-xl font-bold text-navy">Open clashes</h2>
@@ -301,6 +309,9 @@ function Dashboard() {
           )}
         </section>
       </div>
+        </TabsContent>
+        <TabsContent value="messages"><AllMessages /></TabsContent>
+      </Tabs>
     </Shell>
   );
 }

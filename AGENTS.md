@@ -31,6 +31,9 @@ use the editor.
 
 ## Result screens
 
+- Keep message input schemas, exact webhook formatting and safety decision payload mapping in a shared browser-safe module so form validation and submission cannot diverge; the external workflow must independently enforce these rules.
+- Fetch saved messages separately from flags and normalise their actual ledger fields so the existing clash and decision lists remain unchanged.
+
 - The card a message-check lands on is chosen by the workflow's result status field only
   (`result_status`, or `status` as the live webhook names it today) — never by whether the
   reply or its lists happen to be empty. Green appears only for an exact `NO_CLASH`.

@@ -15,6 +15,8 @@ import {
 import { Chip, ClashBadge, ErrorBox, Shell, Skeleton, StepProgress } from "@/components/ledger-ui";
 import { decide, fetchFlags, formatIN, HttpError, replyCache, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { decisionPayload, noteSchema, SAFETY_OPTIONS, type DecisionChoice } from "@/lib/message-input";
 
 export const Route = createFileRoute("/flags/$id_/decide")({
   head: () => ({
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/flags/$id_/decide")({
   component: Decision,
 });
 
-type Choice = "block" | "allow";
+type Choice = DecisionChoice;
 
 const short = (s: string) => (s.length > 60 ? s.slice(0, 60) + "…" : s);
 
@@ -48,17 +50,20 @@ function Decision() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<number | string | null>(null);
-  const [done, setDone] = useState<{ decision: "Approved" | "Rejected"; note: string; at: string } | null>(null);
+  const [done, setDone] = useState<{ decision: "Approved" | "Rejected" | "Block"; note: string; at: string } | null>(null);
 
-  const ready = !!choice && !!by && !!note.trim() && !busy;
+  const selectedChoice = f?.critical ? choice === "reassign" || choice === "reschedule" ? choice : "block" : choice === "block" || choice === "allow" ? choice : null;
+  const reason = noteSchema.safeParse(note);
+  const ready = !!selectedChoice && !!by && reason.success && !busy;
 
   async function send(c: Choice) {
-    const decision = c === "block" ? ("Rejected" as const) : ("Approved" as const);
+    if (!f || !by || busy || !reason.success) return;
     setBusy(true);
     setErr(null);
     try {
-      await decide(id, decision, note.trim());
-      setDone({ decision, note: note.trim(), at: new Date().toISOString() });
+      const payload = decisionPayload(f.critical, c, note);
+      await decide(id, payload.decision, payload.note);
+      setDone({ ...payload, at: new Date().toISOString() });
       await qc.invalidateQueries({ queryKey: ["flags"] });
     } catch (e) {
       setErr(e instanceof HttpError ? e.code : "Error");
@@ -139,15 +144,21 @@ function Decision() {
             <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-8">
               <h1 className="font-display text-3xl font-bold tracking-tight text-navy">What should happen?</h1>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Decision">
-                <button
+              {f.critical && <p className="mt-5 rounded-xl bg-quote p-4 text-sm font-semibold text-highlight-ink">Safety-critical requirements cannot be bypassed by exception – not for deadlines, cost, urgency or managerial approval.</p>}
+              <div className={cn("mt-5 grid gap-4", !f.critical && "sm:grid-cols-2")} role="radiogroup" aria-label="Decision">
+                {f.critical ? SAFETY_OPTIONS.map((option) => (
+                  <Button key={option.value} type="button" variant="outline" role="radio" aria-checked={selectedChoice === option.value} onClick={() => setChoice(option.value)} className={cn("h-auto min-h-12 justify-start whitespace-normal rounded-2xl border-2 p-5 text-left text-lg font-bold text-danger", selectedChoice === option.value ? "border-danger bg-danger/8" : "border-border bg-card hover:border-danger/50")}>
+                    {option.label}
+                  </Button>
+                )) : <>
+                <Button
                   type="button"
                   role="radio"
-                  aria-checked={choice === "block"}
+                  aria-checked={selectedChoice === "block"}
                   onClick={() => setChoice("block")}
                   className={cn(
-                    "relative min-h-12 rounded-2xl border-2 p-5 text-left transition-colors",
-                    choice === "block" ? "border-danger bg-danger/8" : "border-border bg-card hover:border-danger/50",
+                    "relative h-auto min-h-12 flex-col items-start whitespace-normal rounded-2xl border-2 bg-card p-5 text-left transition-colors",
+                    selectedChoice === "block" ? "border-danger bg-danger/8" : "border-border bg-card hover:border-danger/50",
                   )}
                 >
                   <span className="flex flex-wrap items-center gap-2 text-lg font-bold text-danger">
@@ -157,20 +168,21 @@ function Decision() {
                     )}
                   </span>
                   <p className="mt-2 text-sm text-muted-foreground">The work waits until the rule is met.</p>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   role="radio"
-                  aria-checked={choice === "allow"}
+                  aria-checked={selectedChoice === "allow"}
                   onClick={() => setChoice("allow")}
                   className={cn(
-                    "min-h-12 rounded-2xl border-2 p-5 text-left transition-colors",
-                    choice === "allow" ? "border-navy bg-muted" : "border-border bg-card hover:border-navy/40",
+                    "h-auto min-h-12 flex-col items-start whitespace-normal rounded-2xl border-2 bg-card p-5 text-left transition-colors",
+                    selectedChoice === "allow" ? "border-navy bg-muted" : "border-border bg-card hover:border-navy/40",
                   )}
                 >
                   <span className="text-lg font-bold text-navy">Allow as exception</span>
                   <p className="mt-2 text-sm text-muted-foreground">The work goes ahead as an exception. You take responsibility.</p>
-                </button>
+                </Button>
+                </>}
               </div>
 
               <div className="mt-6">
@@ -196,11 +208,13 @@ function Decision() {
                   id="note"
                   rows={3}
                   required
+                  maxLength={1000}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="e.g. Wait for LOTO training to finish"
                   className="w-full rounded-xl border border-input bg-card px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring"
                 />
+                {!reason.success && note.length > 0 && <p role="alert" className="mt-1 text-sm text-danger">{reason.error.issues[0]?.message}</p>}
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -215,7 +229,7 @@ function Decision() {
               </div>
               {err !== null && (
                 <div className="mt-4">
-                  <ErrorBox code={err} onRetry={() => choice && send(choice)} />
+                  <ErrorBox code={err} onRetry={() => selectedChoice && send(selectedChoice)} />
                 </div>
               )}
             </div>
@@ -235,14 +249,15 @@ function Decision() {
               <AlertDialogHeader>
                 <AlertDialogTitle>This will be recorded in the ledger and cannot be undone. Confirm?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {choice === "block" ? "Block – follow the rule" : "Allow as exception"}
+                  {f.critical ? SAFETY_OPTIONS.find((option) => option.value === selectedChoice)?.label : selectedChoice === "block" ? "Block – follow the rule" : "Allow as exception"}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
-                    const c = choice!;
+                    const c = selectedChoice;
+                    if (!c) return;
                     setConfirming(false);
                     send(c);
                   }}

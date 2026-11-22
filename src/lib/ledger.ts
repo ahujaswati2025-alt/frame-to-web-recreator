@@ -1,4 +1,6 @@
-import { DECIDE_URL, FLAGS_URL, SUBMIT_URL } from "@/config";
+import { DECIDE_URL, FLAGS_URL, LEDGER_URL, SUBMIT_URL } from "@/config";
+import { buildMessagePayload, noteSchema } from "@/lib/message-input";
+import { z } from "zod";
 
 export type Flag = {
   id: string;
@@ -249,18 +251,52 @@ export function resultForFlag(flag: Flag, cached?: Result): Result {
   };
 }
 
-export async function submitMessage(source: string, text: string) {
-  return request(SUBMIT_URL, { method: "POST", body: JSON.stringify({ Source: source, Paste_in: text }) }, 90000);
+export async function submitMessage(input: unknown) {
+  const payload = buildMessagePayload(input);
+  return request(SUBMIT_URL, { method: "POST", body: JSON.stringify(payload) }, 90000);
+}
+
+export function submissionFeedback(data: unknown) {
+  const objects = collectObjects(data);
+  const error = objects.find((object) => Object.hasOwn(object, "error"));
+  const detail = error?.["error"];
+  const errorMessage = error ? str(error["message"] || (detail && typeof detail === "object" ? (detail as Record<string, unknown>)["message"] : detail)) || "The workflow could not save this message." : "";
+  const id = pickFrom(objects, ["statement_id"]);
+  const rawId = typeof id === "string" || typeof id === "number" ? String(id).trim().slice(0, 100) : "";
+  return { errorMessage, statementId: error ? "" : rawId ? rawId.startsWith("DL-") ? rawId : `DL-${rawId}` : "" };
+}
+
+export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string; created: string };
+export function toLedgerMessages(data: unknown): LedgerMessage[] {
+  if (Array.isArray(data)) return data.flatMap(toLedgerMessages).sort((a, b) => (Date.parse(b.created || b.date) || 0) - (Date.parse(a.created || a.date) || 0));
+  if (!data || typeof data !== "object") return [];
+  const row = data as Record<string, unknown>;
+  for (const key of ["records", "messages", "ledger", "data", "json"]) {
+    if (row[key] && typeof row[key] === "object") return toLedgerMessages(row[key]);
+  }
+  const fields = row["fields"] && typeof row["fields"] === "object" ? row["fields"] as Record<string, unknown> : row;
+  const message = pick(fields, ["Text", "message", "statement_text", "Statement Text"]);
+  const id = pick(fields, ["Statement ID", "statement_id", "id"]);
+  if (message === undefined || id === undefined) throw new HttpError("Format", "The saved-message response is missing its ID or text.");
+  return [{ id: str(id), message: str(message), date: str(pick(fields, ["Date", "date"])), speaker: str(pick(fields, ["Speaker", "speaker"])), role: str(pick(fields, ["Role", "role"])), source: str(pick(fields, ["Source", "source"])), status: str(pick(fields, ["Status", "status", "result_status"])), created: str(pick(row, ["createdTime", "created_at"]) || pick(fields, ["created_at", "Date", "date"])) }];
+}
+
+export async function fetchLedger(): Promise<LedgerMessage[]> {
+  if (!LEDGER_URL) throw new HttpError("Configuration", "The saved-message connection is not configured yet.");
+  return toLedgerMessages(await request(LEDGER_URL, { method: "GET" }));
 }
 
 export async function fetchFlags(): Promise<Flag[]> {
   return toFlags(await request(FLAGS_URL, { method: "GET" }));
 }
 
-export async function decide(flagId: string, decision: "Approved" | "Rejected", note: string) {
+export async function decide(flagId: string, decision: "Approved" | "Rejected" | "Block", note: string) {
+  z.string().trim().min(1).max(200).parse(flagId);
+  z.enum(["Approved", "Rejected", "Block"]).parse(decision);
+  const validatedNote = noteSchema.max(1020).parse(note);
   return request(DECIDE_URL, {
     method: "POST",
-    body: JSON.stringify({ flag_id: flagId, decision, decided_by: "R. Mehta", note }),
+    body: JSON.stringify({ flag_id: flagId, decision, decided_by: "R. Mehta", note: validatedNote }),
   });
 }
 
