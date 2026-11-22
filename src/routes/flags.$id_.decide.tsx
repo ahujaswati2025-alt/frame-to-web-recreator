@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Chip, ClashBadge, ErrorBox, Shell, Skeleton, StepProgress } from "@/components/ledger-ui";
-import { decide, fetchFlags, formatIN, HttpError, replyCache, view } from "@/lib/ledger";
+import { decide, decisionError, fetchFlags, formatIN, HttpError, replyCache, view } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { decisionPayload, noteSchema, SAFETY_OPTIONS, type DecisionChoice } from "@/lib/message-input";
@@ -50,6 +50,7 @@ function Decision() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<number | string | null>(null);
+  const [replyError, setReplyError] = useState("");
   const [done, setDone] = useState<{ decision: "Approved" | "Rejected" | "Block"; note: string; at: string } | null>(null);
 
   const selectedChoice = f?.critical ? choice === "reassign" || choice === "reschedule" ? choice : "block" : choice === "block" || choice === "allow" ? choice : null;
@@ -60,9 +61,12 @@ function Decision() {
     if (!f || !by || busy || !reason.success) return;
     setBusy(true);
     setErr(null);
+    setReplyError("");
     try {
       const payload = decisionPayload(f.critical, c, note);
-      await decide(id, payload.decision, payload.note);
+      const reply = await decide(id, payload.decision, payload.note);
+      const errorMessage = decisionError(reply);
+      if (errorMessage) { setReplyError(errorMessage); return; }
       setDone({ ...payload, at: new Date().toISOString() });
       await qc.invalidateQueries({ queryKey: ["flags"] });
     } catch (e) {
@@ -232,6 +236,7 @@ function Decision() {
                   <ErrorBox code={err} onRetry={() => selectedChoice && send(selectedChoice)} />
                 </div>
               )}
+              {replyError && <p role="alert" className="mt-4 text-sm font-semibold text-danger">{replyError}</p>}
             </div>
 
             <aside>

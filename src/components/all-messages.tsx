@@ -2,16 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchLedger, HttpError } from "@/lib/ledger";
+import { LEDGER_URL } from "@/config";
 
 export function AllMessages() {
-  const query = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
+  const query = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, enabled: Boolean(LEDGER_URL), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
   return (
     <section className="mt-6" aria-label="All messages">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-xl font-bold text-navy">All messages</h2>
-        <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden /> Refresh messages</Button>
+        {LEDGER_URL && <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden /> Refresh messages</Button>}
       </div>
-      {query.isPending ? <p role="status" className="mt-4 text-muted-foreground">Loading saved messages…</p> : query.isError ? (
+      {!LEDGER_URL ? <p role="status" className="mt-4 rounded-xl bg-muted p-6 text-center font-semibold text-navy">Ledger view coming soon</p> : query.isPending ? <p role="status" className="mt-4 text-muted-foreground">Loading saved messages…</p> : query.isError ? (
         <div role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-4">
           <p className="font-semibold text-danger">Could not load saved messages.</p>
           <p className="mt-1 text-sm text-danger">{query.error instanceof HttpError && query.error.code === 404 ? "The supplied link is not registered for GET requests. A saved-message GET link is needed." : "Please check the saved-message connection and try again."}</p>

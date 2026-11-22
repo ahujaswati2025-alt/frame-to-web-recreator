@@ -1,6 +1,7 @@
 import { DECIDE_URL, FLAGS_URL, LEDGER_URL, SUBMIT_URL } from "@/config";
 import { buildMessagePayload, noteSchema } from "@/lib/message-input";
 import { z } from "zod";
+import { isValid, parse } from "date-fns";
 
 export type Flag = {
   id: string;
@@ -266,9 +267,26 @@ export function submissionFeedback(data: unknown) {
   return { errorMessage, statementId: error ? "" : rawId ? rawId.startsWith("DL-") ? rawId : `DL-${rawId}` : "" };
 }
 
+export function decisionError(data: unknown): string {
+  const failed = collectObjects(data).find((object) => object["ok"] === false);
+  return failed ? str(failed["message"]) || "The workflow did not record this decision." : "";
+}
+
+function messageTime(row: LedgerMessage): number {
+  for (const value of [row.created, row.date]) {
+    for (const pattern of ["dd/MM/yyyy HH:mm", "dd/MM/yyyy", "dd MMM yyyy"]) {
+      const date = parse(value, pattern, new Date(2000, 0, 1));
+      if (isValid(date)) return date.getTime();
+    }
+    const iso = Date.parse(value);
+    if (Number.isFinite(iso)) return iso;
+  }
+  return 0;
+}
+
 export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string; created: string };
 export function toLedgerMessages(data: unknown): LedgerMessage[] {
-  if (Array.isArray(data)) return data.flatMap(toLedgerMessages).sort((a, b) => (Date.parse(b.created || b.date) || 0) - (Date.parse(a.created || a.date) || 0));
+  if (Array.isArray(data)) return data.flatMap(toLedgerMessages).sort((a, b) => messageTime(b) - messageTime(a));
   if (!data || typeof data !== "object") return [];
   const row = data as Record<string, unknown>;
   for (const key of ["records", "messages", "ledger", "data", "json"]) {

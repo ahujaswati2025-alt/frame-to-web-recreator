@@ -25,7 +25,7 @@ export const Route = createFileRoute("/check")({
   component: PasteIn,
 });
 
-const EXAMPLE = "Let Crew C start work on the live panel today. LOTO training will be completed later.";
+const EXAMPLE = "Crew B kal se Block A scaffolding start karega, renewal process mein hai.";
 
 const short = (s: string) => (s.length > 40 ? s.slice(0, 40) + "…" : s);
 
@@ -197,14 +197,14 @@ function PasteIn() {
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl bg-muted p-4 text-sm">
+          <div className="mt-4 text-sm">
             <Button
               type="button"
               onClick={() => {
                 setText(EXAMPLE);
                 setSource("WhatsApp");
-                setSpeaker("Neha");
-                setRole("HR and L&D");
+                setSpeaker("S. Khan");
+                setRole("Site Supervisor");
                 setDate(new Date());
               }}
               className="mt-3 min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-navy hover:border-navy/50"
@@ -225,7 +225,7 @@ function PasteIn() {
           </div>
           </form>
 
-          {feedback.errorMessage && <div role="alert" className="mt-5 text-sm font-semibold text-danger"><p>{feedback.errorMessage}</p><p>Not saved</p></div>}
+          {feedback.errorMessage && <div role="alert" className="mt-5 rounded-xl border border-danger/30 bg-danger/5 p-4 text-danger"><p className="font-bold">Invalid input – not saved</p><p className="mt-1 text-sm">{feedback.errorMessage}</p></div>}
           {feedback.statementId && <p role="status" className="mt-5 font-semibold text-navy">Saved to the ledger as {feedback.statementId}</p>}
 
           {loading && (

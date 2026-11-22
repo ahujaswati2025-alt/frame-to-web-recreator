@@ -1,5 +1,6 @@
 # Requested changes
-- [ ] Add validated message, speaker, role and date fields, exact submission formatting, and reply feedback.
-- [ ] Restrict safety-critical decisions to blocking, reassignment or rescheduling.
-- [ ] Add All messages tab without changing existing lists; use the supplied https://team-catalyst.app.n8n.cloud/webhook/log-in URL with GET and verify its response.
-- [ ] Verify forms, decisions and dashboard; retain external workflow validation as an external limitation.
+- [x] Add validated message, speaker, role and date fields, exact submission formatting, and reply feedback.
+- [x] Restrict safety-critical decision controls to blocking, reassignment or rescheduling.
+- [x] Add All messages tab without changing existing lists; the updated attachment supersedes the supplied URL: leave LEDGER_URL empty and show Ledger view coming soon.
+- [x] Apply attachment details: allow Hindi-English words, use the specified S. Khan example, show invalid-input cards and reject decision replies with ok false.
+- [x] Verify forms, decision payloads and dashboard on desktop and phone; live test message saved as DL-96, no decisions recorded. Server-side enforcement in the unchanged external workflows remains unverified.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
-import { decide, submissionFeedback, submitMessage, toLedgerMessages } from "@/lib/ledger";
+import { decide, decisionError, submissionFeedback, submitMessage, toLedgerMessages } from "@/lib/ledger";
 import { SUBMIT_URL, DECIDE_URL } from "@/config";
 
 const input = { message: "Please complete the safety training before starting work.", speaker: "Neha", role: "HR and L&D", date: new Date(2026, 10, 22), source: "WhatsApp" };
@@ -25,6 +25,11 @@ describe("message validation and submission", () => {
   });
   it("requires a speaker", () => {
     expect(messageSchema.safeParse({ ...input, speaker: " " }).success).toBe(false);
+  });
+  it("accepts Hindi-English site instructions and the supplied example", () => {
+    expect(messageSchema.safeParse({ ...input, message: "Crew B kal se Block A scaffolding start karega, renewal process mein hai.", speaker: "S. Khan", role: "Site Supervisor" }).success).toBe(true);
+    expect(messageSchema.safeParse({ ...input, message: "aaj kaam shuru karne se pehle prashikshan poora karo" }).success).toBe(true);
+    expect(messageSchema.safeParse({ ...input, message: "आज काम शुरू करने से पहले प्रशिक्षण पूरा करें" }).success).toBe(true);
   });
   it("accepts exactly the requested roles", () => {
     expect(ROLES).toEqual(["Site Supervisor", "Project Manager", "HR and L&D", "Safety Officer", "Contractor", "Worker", "Other"]);
@@ -57,6 +62,10 @@ describe("message validation and submission", () => {
 });
 
 describe("safety-critical decision contract", () => {
+  it("reports a workflow refusal when ok is false", () => {
+    expect(decisionError({ ok: false, message: "Safety requirement not met" })).toBe("Safety requirement not met");
+    expect(decisionError({ ok: true, message: "Saved" })).toBe("");
+  });
   it.each([ ["block", "Block: W-31 is certified"], ["reassign", "Reassign: W-31 is certified"], ["reschedule", "Reschedule: W-31 is certified"] ] as const)("records %s as Block with its option-prefixed note", async (choice, note) => {
     const payload = decisionPayload(true, choice, "W-31 is certified");
     expect(payload).toEqual({ decision: "Block", note });
