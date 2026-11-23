@@ -1,0 +1,133 @@
+{
+  "name": "Get Ledger",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "Ledger",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "73592d79-221a-4057-b89d-ec85f3e591ae",
+      "name": "Webhook",
+      "webhookId": "cf3199c1-17d7-4576-8cfa-41967b0ed08d"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appRiGf9bgfOJdIlq",
+          "mode": "list",
+          "cachedResultName": "Decision Ledger",
+          "cachedResultUrl": "https://airtable.com/appRiGf9bgfOJdIlq"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblGvmbOcK9uv6rUw",
+          "mode": "list",
+          "cachedResultName": "Ledger",
+          "cachedResultUrl": "https://airtable.com/appRiGf9bgfOJdIlq/tblGvmbOcK9uv6rUw"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4d39097b-1f66-4017-af8b-3cccae31012d",
+      "name": "Read Ledger",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "gOk3MkzS3WH3MwuX",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tidy Ledger rows for the app: skip empty rows, newest Statement ID first\nconst rows = $input.all()\n  .filter(i => i.json && i.json.id)\n  .map(i => {\n    const f = i.json.fields ? i.json.fields : i.json;\n    const row = { record_id: i.json.id };\n    for (const [k, v] of Object.entries(f)) {\n      if (k === 'id' || k === 'createdTime') continue;\n      row[k] = Array.isArray(v) ? v.join(', ') : v;\n    }\n    return row;\n  })\n  .filter(r => r.Text && String(r.Text).trim() !== '');   // hide empty test rows\n\nconst num = (r) => parseInt(String(r['Statement ID'] || '').replace(/\\D/g, ''), 10) || 0;\nrows.sort((a, b) => num(b) - num(a));\n\nreturn [{ json: { count: rows.length, rows } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "518d9562-21d1-43ca-8a44-cd874a29cfc4",
+      "name": "Shape Row"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "a47ea1cf-5717-4aa2-b677-5f2179c3d235",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ledger": {
+      "main": [
+        [
+          {
+            "node": "Shape Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Row": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "98c486af-960b-43e9-afb1-cd1ad2029f95",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5a9e4a4dbe55379d101a443b779068e3ea5cf498e24bd9101b7018982d75f088"
+  },
+  "nodeGroups": [],
+  "id": "JjwIYV2ge6WkvXfE",
+  "tags": []
+}
