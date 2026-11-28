@@ -55,3 +55,10 @@ export function actionFromReason(note: string): "Reassigned" | "Rescheduled" | "
   if (t.startsWith("Reschedule")) return "Rescheduled";
   return "Blocked";
 }
+
+/** Action badge for a decided flag: the status decides first, the reason only for Rejected. */
+export function actionBadge(status: string, note: string): string {
+  if (status === "Approved") return "Allowed (old exception)";
+  if (status === "Dismissed") return "Dismissed";
+  return actionFromReason(note);
+}

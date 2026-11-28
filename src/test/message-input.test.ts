@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { actionFromReason, buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
+import { actionFromReason, actionBadge, buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
 import { decide, decisionError, submissionFeedback, submitMessage, toLedgerMessages } from "@/lib/ledger";
 import { SUBMIT_URL, DECIDE_URL } from "@/config";
 
@@ -99,5 +99,15 @@ describe("action badge", () => {
     expect(actionFromReason("Reschedule after training – x")).toBe("Rescheduled");
     expect(actionFromReason("Block – x")).toBe("Blocked");
     expect(actionFromReason("anything")).toBe("Blocked");
+  });
+});
+
+describe("actionBadge", () => {
+  it("uses the status first, then the reason for Rejected", () => {
+    expect(actionBadge("Approved", "Reassign x")).toBe("Allowed (old exception)");
+    expect(actionBadge("Dismissed", "")).toBe("Dismissed");
+    expect(actionBadge("Rejected", "Reassign to a trained worker – x")).toBe("Reassigned");
+    expect(actionBadge("Rejected", "Reschedule after training – x")).toBe("Rescheduled");
+    expect(actionBadge("Rejected", "Block – x")).toBe("Blocked");
   });
 });

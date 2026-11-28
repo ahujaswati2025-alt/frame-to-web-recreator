@@ -388,7 +388,7 @@ export function view(f: Flag) {
     ruleIds: str(x["Rule IDs"]),
     decidedBy: str(x["Decided by"]),
     decidedOn: str(x["Decided on"]),
-    note: str(x["Decision note"]),
+    note: str(x["Decision reason"] ?? x["Decision note"]),
     rawQuotes: str(x["Quotes"]),
   };
 }

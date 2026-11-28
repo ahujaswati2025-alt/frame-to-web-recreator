@@ -1,4 +1,4 @@
-import { actionFromReason } from "@/lib/message-input";
+import { actionBadge } from "@/lib/message-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, TriangleAlert } from "lucide-react";
@@ -151,7 +151,7 @@ function ClashResult() {
                   </dd>
                   <dt className="text-muted-foreground">Action</dt>
                   <dd>
-                    <Chip tone="teal">{actionFromReason(ledger.note ?? "")}</Chip>
+                    <Chip tone="teal">{actionBadge(ledger.status, ledger.note ?? "")}</Chip>
                   </dd>
                   {ledger.decidedBy && (
                     <>
