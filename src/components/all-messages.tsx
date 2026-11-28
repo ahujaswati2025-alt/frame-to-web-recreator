@@ -1,27 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchLedger } from "@/lib/ledger";
+import { fetchLedger, type LedgerMessage } from "@/lib/ledger";
 import { LEDGER_URL } from "@/config";
+import { MessageStatus } from "@/components/message-detail";
+import { messageDate, messageValue } from "@/lib/message-details";
 
 const COLUMNS = ["Statement ID", "Date", "Speaker", "Role", "Source", "Text", "Status"];
 
-const STATUS_STYLES: Record<string, string> = {
-  open: "bg-navy/10 text-navy",
-  superseded: "bg-muted text-muted-foreground",
-  closed: "bg-danger/10 text-danger",
-};
+const orDash = messageValue;
 
-function shortDate(value: string): string {
-  if (!value.trim()) return "–";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
-const orDash = (value: string) => (value.trim() ? value : "–");
-
-export function AllMessages() {
+export function AllMessages({ onSelect }: { onSelect: (message: LedgerMessage) => void }) {
   const query = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, enabled: Boolean(LEDGER_URL), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
   const data = query.data;
   return (
@@ -55,17 +44,15 @@ export function AllMessages() {
               </thead>
               <tbody className="divide-y divide-border bg-card">
                 {data.rows.map((row) => (
-                  <tr key={row.id || row.message}>
+                  <tr key={row.id || row.message} tabIndex={0} aria-label={`View message ${orDash(row.id)}`} onClick={() => onSelect(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(row); } }} className="cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline focus-visible:outline-ring">
                     <td className="px-4 py-3 font-semibold text-navy">{orDash(row.id)}</td>
-                    <td className="px-4 py-3">{shortDate(row.date)}</td>
+                    <td className="px-4 py-3">{messageDate(row.date)}</td>
                     <td className="px-4 py-3">{orDash(row.speaker)}</td>
                     <td className="px-4 py-3">{orDash(row.role)}</td>
                     <td className="px-4 py-3">{orDash(row.source)}</td>
                     <td className="max-w-sm break-words px-4 py-3">{orDash(row.message)}</td>
                     <td className="px-4 py-3">
-                      {row.status.trim() ? (
-                        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[row.status.trim().toLowerCase()] ?? "bg-muted text-muted-foreground"}`}>{row.status}</span>
-                      ) : "–"}
+                      <MessageStatus status={row.status} />
                     </td>
                   </tr>
                 ))}

@@ -4,10 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, PartyPopper, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { Chip, ErrorBox, Shell, Skeleton, statusTone } from "@/components/ledger-ui";
-import { CLASH_LABELS, clashLabel, fetchFlags, formatIN, HttpError, view } from "@/lib/ledger";
+import { CLASH_LABELS, clashLabel, fetchFlags, fetchLedger, formatIN, HttpError, view, type LedgerMessage, type FlagView } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { AllMessages } from "@/components/all-messages";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MessageDetail } from "@/components/message-detail";
+import { messageForFlag } from "@/lib/message-details";
+import { LEDGER_URL } from "@/config";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -27,6 +30,12 @@ const time = (s: string) => new Date(s).getTime() || 0;
 const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n) + "…" : s);
 
 function Dashboard() {
+  const ledger = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, enabled: Boolean(LEDGER_URL), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
+  const [selectedMessage, setSelectedMessage] = useState<LedgerMessage | null>(null);
+  const selectFlagMessage = (flag: FlagView) => {
+    const message = messageForFlag(ledger.data?.rows ?? [], flag);
+    if (message) setSelectedMessage(message);
+  };
   const q = useQuery({
     queryKey: ["flags"],
     queryFn: fetchFlags,
@@ -214,8 +223,12 @@ function Dashboard() {
               {openRows.map((f) => (
                 <li
                   key={f.id}
+                  tabIndex={0}
+                  aria-label={`View message for flag ${f.flagNo || f.id}`}
+                  onClick={() => selectFlagMessage(f)}
+                  onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectFlagMessage(f); } }}
                   className={cn(
-                    "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 animate-fade-up",
+                    "flex cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 animate-fade-up transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring",
                     f.critical && "border-l-4 border-l-danger",
                   )}
                 >
@@ -235,6 +248,7 @@ function Dashboard() {
                     </p>
                   </div>
                   <Link
+                    onClick={(event) => event.stopPropagation()}
                     to="/flags/$id"
                     params={{ id: f.id }}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-soft hover:opacity-90"
@@ -291,7 +305,7 @@ function Dashboard() {
           ) : (
             <ul className="mt-4 divide-y divide-border">
               {history.map((f) => (
-                <li key={f.id} className="py-3 first:pt-0 last:pb-0">
+                <li key={f.id} tabIndex={0} aria-label={`View message for flag ${f.flagNo || f.id}`} onClick={() => selectFlagMessage(f)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectFlagMessage(f); } }} className="cursor-pointer py-3 transition-colors first:pt-0 last:pb-0 hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring">
                   <p className="text-sm font-bold text-navy">
                     {f.flagNo ? `#${f.flagNo} · ` : ""}
                     {short(f.newInstruction, 50)}
@@ -312,8 +326,9 @@ function Dashboard() {
         </section>
       </div>
         </TabsContent>
-        <TabsContent value="messages"><AllMessages /></TabsContent>
+        <TabsContent value="messages"><AllMessages onSelect={setSelectedMessage} /></TabsContent>
       </Tabs>
+      <MessageDetail message={selectedMessage} flags={all ?? []} onClose={() => setSelectedMessage(null)} />
     </Shell>
   );
 }

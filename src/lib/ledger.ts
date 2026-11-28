@@ -271,7 +271,7 @@ export function decisionError(data: unknown): string {
   return failed ? str(failed["message"]) || "The workflow did not record this decision." : "";
 }
 
-export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string };
+export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string; authority: string; decidedBy: string; decidedAt: string; linkedFlags: string[] };
 export type LedgerReply = { count: number; rows: LedgerMessage[] };
 
 function toLedgerRow(data: unknown): LedgerMessage | null {
@@ -289,6 +289,10 @@ function toLedgerRow(data: unknown): LedgerMessage | null {
     role: str(pick(fields, ["Role", "role"])),
     source: str(pick(fields, ["Source", "source"])),
     status: str(pick(fields, ["Status", "status"])),
+    authority: str(pick(fields, ["Authority"])),
+    decidedBy: str(pick(fields, ["Decided by"])),
+    decidedAt: str(pick(fields, ["Decided at"])),
+    linkedFlags: [...new Set(str(pick(fields, ["Flags Table"])).split(/[,\n]+/).map((id) => id.trim()).filter(Boolean))],
   };
 }
 

@@ -1,4 +1,6 @@
 # Requested changes
+- [x] Open loaded ledger message details from Dashboard rows and All messages, with linked flags and responsive dismissal.
+- [x] Verify message panels and preserve existing decision workflows.
 - [x] Add validated message, speaker, role and date fields, exact submission formatting, and reply feedback.
 - [x] Restrict safety-critical decision controls to blocking, reassignment or rescheduling.
 - [x] Add All messages tab without changing existing lists; the updated attachment supersedes the supplied URL: leave LEDGER_URL empty and show Ledger view coming soon.
