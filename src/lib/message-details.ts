@@ -2,6 +2,19 @@ import { type FlagView, type LedgerMessage } from "@/lib/ledger";
 
 export const messageValue = (value: string) => value.trim() ? value : "–";
 
+export function flagLabel(flagNo: string): string {
+  const number = flagNo.trim().replace(/^(?:Flag\s+)?F-/i, "").replace(/^#/, "");
+  return number ? `Flag F-${number}` : "Flag –";
+}
+
+export function messagesForFlag(rows: LedgerMessage[], flag: FlagView): LedgerMessage[] {
+  const messages = flag.messageRefs.flatMap((ref) => {
+    const message = rows.find((row) => row.id === ref || (row.recordId && row.recordId === ref));
+    return message?.id.trim() ? [message] : [];
+  });
+  return [...new Map(messages.map((message) => [message.id, message])).values()];
+}
+
 export function messageDate(value: string): string {
   if (!value.trim()) return "–";
   const date = new Date(value);

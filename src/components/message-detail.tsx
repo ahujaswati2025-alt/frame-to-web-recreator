@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { type FlagView, type LedgerMessage, clashLabel, formatIN } from "@/lib/ledger";
 import { actionBadge } from "@/lib/message-input";
-import { linkedMessageFlags, messageDate, messageValue } from "@/lib/message-details";
+import { flagLabel, linkedMessageFlags, messageDate, messageValue } from "@/lib/message-details";
 
 const STATUS_STYLES: Record<string, string> = {
   open: "bg-navy/10 text-navy",
@@ -44,6 +44,7 @@ export function MessageDetail({ message, flags, onClose }: { message: LedgerMess
             <p className="mt-1 text-sm text-muted-foreground">{message.linkedFlags.length ? `Linked to ${message.linkedFlags.length} flag(s)` : "–"}</p>
             <ul className="mt-4 space-y-4">
               {linked.map((flag) => <li key={flag.id} className="rounded-lg border border-border p-4">
+                <h4 className="mb-3 font-semibold text-navy">{flagLabel(flag.flagNo)}</h4>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   {[["Clash type", clashLabel(flag.clashType)], ["Rule ID", flag.ruleIds], ["Status", flag.status], ["Action", flag.status === "Open" || flag.status === "Pending" ? "–" : actionBadge(flag.status, flag.note)]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 whitespace-pre-line break-words font-semibold">{messageValue(value ?? "")}</dd></div>)}
                 </dl>

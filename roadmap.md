@@ -1,4 +1,6 @@
 # Requested changes
+- [x] Label Dashboard and panel flags clearly and resolve clickable message IDs from flag references.
+- [x] Test linked message matching and verify desktop/mobile panels.
 - [x] Open loaded ledger message details from Dashboard rows and All messages, with linked flags and responsive dismissal.
 - [x] Verify message panels and preserve existing decision workflows.
 - [x] Add validated message, speaker, role and date fields, exact submission formatting, and reply feedback.

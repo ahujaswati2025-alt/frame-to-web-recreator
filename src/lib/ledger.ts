@@ -271,7 +271,7 @@ export function decisionError(data: unknown): string {
   return failed ? str(failed["message"]) || "The workflow did not record this decision." : "";
 }
 
-export type LedgerMessage = { id: string; date: string; speaker: string; role: string; source: string; message: string; status: string; authority: string; decidedBy: string; decidedAt: string; linkedFlags: string[] };
+export type LedgerMessage = { id: string; recordId: string; date: string; speaker: string; role: string; source: string; message: string; status: string; authority: string; decidedBy: string; decidedAt: string; linkedFlags: string[] };
 export type LedgerReply = { count: number; rows: LedgerMessage[] };
 
 function toLedgerRow(data: unknown): LedgerMessage | null {
@@ -283,6 +283,7 @@ function toLedgerRow(data: unknown): LedgerMessage | null {
   if (id === undefined && message === undefined) return null;
   return {
     id: str(id),
+    recordId: str(row["record_id"] ?? fields["record_id"]),
     message: str(message),
     date: str(pick(fields, ["Date", "date"])),
     speaker: str(pick(fields, ["Speaker", "speaker"])),
@@ -381,6 +382,7 @@ export function view(f: Flag) {
     created: f.createdTime ?? "",
     status: decided || "Open",
     flagNo: str(x["Flag ID"]),
+    messageRefs: [...new Set(str(pick(x, ["Statement IDs", "Statement ID", "statement_ids", "Statements", "Messages"])).split(/[,\n]+/).map((id) => id.trim()).filter(Boolean))],
     confidence: str(x["Confidence"]).toLowerCase(),
     critical: x["Safety-critical"] === true || str(x["Safety-critical"]).toLowerCase() === "true",
     clashType: str(x["Clash Type"]),
