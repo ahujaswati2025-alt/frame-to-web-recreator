@@ -12,7 +12,13 @@ export function messagesForFlag(rows: LedgerMessage[], flag: FlagView): LedgerMe
     const message = rows.find((row) => row.id === ref || (row.recordId && row.recordId === ref));
     return message?.id.trim() ? [message] : [];
   });
-  return [...new Map(messages.map((message) => [message.id, message])).values()];
+  const linked = messages.length ? messages : rows.filter((row) => row.linkedFlags.includes(flag.id) && row.id.trim());
+  return [...new Map(linked.map((message) => [message.id, message])).values()];
+}
+
+export function newestFlags(flags: FlagView[]): FlagView[] {
+  const number = (flag: FlagView) => Number(flag.flagNo.replace(/\D/g, "")) || 0;
+  return [...flags].sort((a, b) => number(b) - number(a)).slice(0, 3);
 }
 
 export function messageDate(value: string): string {

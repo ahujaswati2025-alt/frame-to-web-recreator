@@ -3,8 +3,8 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { type FlagView, type LedgerMessage, clashLabel, formatIN } from "@/lib/ledger";
-import { actionBadge } from "@/lib/message-input";
-import { flagLabel, linkedMessageFlags, messageDate, messageValue } from "@/lib/message-details";
+import { linkedMessageFlags, messageDate, messageValue } from "@/lib/message-details";
+import { FlagSummary } from "@/components/flag-summary";
 
 const STATUS_STYLES: Record<string, string> = {
   open: "bg-navy/10 text-navy",
@@ -16,7 +16,7 @@ export function MessageStatus({ status }: { status: string }) {
   return status.trim() ? <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[status.trim().toLowerCase()] ?? "bg-muted text-muted-foreground"}`}>{status}</span> : <>–</>;
 }
 
-export function MessageDetail({ message, flags, onClose }: { message: LedgerMessage | null; flags: FlagView[]; onClose: () => void }) {
+export function MessageDetail({ message, flags, rows, onSelect, onClose }: { message: LedgerMessage | null; flags: FlagView[]; rows: LedgerMessage[]; onSelect: (message: LedgerMessage) => void; onClose: () => void }) {
   const linked = message ? linkedMessageFlags(message, flags) : [];
   return (
     <Sheet open={Boolean(message)} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -44,9 +44,9 @@ export function MessageDetail({ message, flags, onClose }: { message: LedgerMess
             <p className="mt-1 text-sm text-muted-foreground">{message.linkedFlags.length ? `Linked to ${message.linkedFlags.length} flag(s)` : "–"}</p>
             <ul className="mt-4 space-y-4">
               {linked.map((flag) => <li key={flag.id} className="rounded-lg border border-border p-4">
-                <h4 className="mb-3 font-semibold text-navy">{flagLabel(flag.flagNo)}</h4>
-                <dl className="grid grid-cols-2 gap-3 text-sm">
-                  {[["Clash type", clashLabel(flag.clashType)], ["Rule ID", flag.ruleIds], ["Status", flag.status], ["Action", flag.status === "Open" || flag.status === "Pending" ? "–" : actionBadge(flag.status, flag.note)]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 whitespace-pre-line break-words font-semibold">{messageValue(value ?? "")}</dd></div>)}
+                <FlagSummary flag={flag} rows={rows} onSelect={onSelect} />
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  {[["Clash type", clashLabel(flag.clashType)], ["Rule ID", flag.ruleIds]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 whitespace-pre-line break-words font-semibold">{messageValue(value ?? "")}</dd></div>)}
                 </dl>
                 <Button asChild className="mt-4" onClick={onClose}><Link to="/flags/$id/decide" params={{ id: flag.id }}>Open flag <ArrowRight aria-hidden /></Link></Button>
               </li>)}

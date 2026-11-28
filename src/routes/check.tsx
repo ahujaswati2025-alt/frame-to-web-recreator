@@ -8,8 +8,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { messageSchema, ROLES, SOURCES } from "@/lib/message-input";
 import { ClashBadge, Chip, ErrorBox, ResultCard, Shell, StepProgress } from "@/components/ledger-ui";
-import { fetchFlags, HttpError, readResult, replyCache, resultCache, submissionFeedback, submitMessage, view, type Result } from "@/lib/ledger";
+import { fetchFlags, fetchLedger, HttpError, readResult, replyCache, resultCache, submissionFeedback, submitMessage, view, type Result, type LedgerMessage } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
+import { LEDGER_URL } from "@/config";
+import { newestFlags } from "@/lib/message-details";
+import { FlagSummary } from "@/components/flag-summary";
+import { MessageDetail } from "@/components/message-detail";
 
 export const Route = createFileRoute("/check")({
   head: () => ({
@@ -30,8 +34,12 @@ const EXAMPLE = "Crew B kal se Block A scaffolding start karega, renewal process
 const short = (s: string) => (s.length > 40 ? s.slice(0, 40) + "…" : s);
 
 function RecentClashes() {
+  const navigate = useNavigate();
+  const [selectedMessage, setSelectedMessage] = useState<LedgerMessage | null>(null);
+  const ledger = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, enabled: Boolean(LEDGER_URL), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
   const q = useQuery({ queryKey: ["flags"], queryFn: fetchFlags, staleTime: Infinity, refetchOnWindowFocus: false, retry: 1 });
-  const latest = (q.data ?? []).map(view).slice(0, 3);
+  const flags = (q.data ?? []).map(view);
+  const latest = newestFlags(flags);
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
@@ -41,14 +49,8 @@ function RecentClashes() {
       ) : (
         <ul className="mt-3 space-y-2.5">
           {latest.map((f) => (
-            <li key={f.id}>
-              <Link to="/flags/$id" params={{ id: f.id }} className="flex items-baseline justify-between gap-3 text-sm hover:underline">
-                <span className="font-semibold text-navy">
-                  {f.flagNo ? `#${f.flagNo} · ` : ""}
-                  {short(f.newInstruction)}
-                </span>
-                <span className={cn("shrink-0 text-xs font-bold", f.status === "Open" ? "text-danger" : "text-success")}>{f.status}</span>
-              </Link>
+            <li key={f.id} tabIndex={0} aria-label={`Open flag F-${f.flagNo}`} onClick={() => void navigate({ to: "/flags/$id", params: { id: f.id } })} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); void navigate({ to: "/flags/$id", params: { id: f.id } }); } }} className="cursor-pointer rounded-lg border border-border p-3 transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring">
+              <FlagSummary flag={f} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} linkTitle />
             </li>
           ))}
         </ul>
@@ -56,6 +58,7 @@ function RecentClashes() {
       <Link to="/dashboard" className="mt-4 inline-block text-sm font-semibold text-navy underline">
         Open the dashboard
       </Link>
+      <MessageDetail message={selectedMessage} flags={flags} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} onClose={() => setSelectedMessage(null)} />
     </div>
   );
 }

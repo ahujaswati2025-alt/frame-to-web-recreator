@@ -1,4 +1,6 @@
 # Requested changes
+- [x] Share flag summaries, status colours, message links and Action badges across the four requested locations.
+- [x] Show three highest-numbered Recent clashes and verify flag/message navigation.
 - [x] Label Dashboard and panel flags clearly and resolve clickable message IDs from flag references.
 - [x] Test linked message matching and verify desktop/mobile panels.
 - [x] Open loaded ledger message details from Dashboard rows and All messages, with linked flags and responsive dismissal.

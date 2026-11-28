@@ -35,6 +35,7 @@ use the editor.
 - Fetch saved messages separately from flags and normalise their actual ledger fields so the existing clash and decision lists remain unchanged.
 - Share a read-only message sheet across Dashboard lists; resolve messages and linked flags from the existing ledger and flags query caches to avoid new detail requests.
 - Resolve Dashboard message links from flag statement references against ledger statement IDs or internal record IDs; never display internal record IDs.
+- Render list flags through a shared FlagSummary so Recent clashes, Dashboard and message sheets use consistent labels, links and badges without changing decision mappings.
 
 - The card a message-check lands on is chosen by the workflow's result status field only
   (`result_status`, or `status` as the live webhook names it today) — never by whether the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toLedgerMessages, view } from "@/lib/ledger";
-import { linkedMessageFlags, messageDate, messageForFlag, messagesForFlag } from "@/lib/message-details";
+import { linkedMessageFlags, messageDate, messageForFlag, messagesForFlag, newestFlags } from "@/lib/message-details";
 
 describe("message details from existing ledger rows", () => {
   it("retains authority, decision fields and comma-separated linked flags without private fields", () => {
@@ -37,8 +37,17 @@ describe("message details from existing ledger rows", () => {
     expect(messagesForFlag(rows, flag).map((row) => row.id)).toEqual(["DL-89", "DL-97"]);
   });
   it("returns no messages for missing or unmatched flag references", () => {
-    const rows = toLedgerMessages([{ "Statement ID": "DL-89", "Flags Table": "flag116" }]).rows;
+    const rows = toLedgerMessages([{ "Statement ID": "DL-89" }]).rows;
     expect(messagesForFlag(rows, view({ id: "flag116", fields: {} }))).toEqual([]);
     expect(messagesForFlag(rows, view({ id: "flag116", fields: { Statements: ["missing"] } }))).toEqual([]);
+  });
+  it("uses ledger links when flag references cannot be resolved", () => {
+    const rows = toLedgerMessages([{ "Statement ID": "DL-89", "Flags Table": "flag116" }]).rows;
+    expect(messagesForFlag(rows, view({ id: "flag116", fields: {} })).map((row) => row.id)).toEqual(["DL-89"]);
+  });
+  it("shows exactly the three highest flag numbers newest first without mutating loaded data", () => {
+    const flags = [89, 115, 9, 116, 112].map((number) => view({ id: `flag${number}`, fields: { "Flag ID": number } }));
+    expect(newestFlags(flags).map((flag) => flag.flagNo)).toEqual(["116", "115", "112"]);
+    expect(flags.map((flag) => flag.flagNo)).toEqual(["89", "115", "9", "116", "112"]);
   });
 });

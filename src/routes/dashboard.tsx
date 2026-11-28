@@ -1,16 +1,15 @@
-import { actionBadge } from "@/lib/message-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, PartyPopper, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
-import { Chip, ErrorBox, Shell, Skeleton, statusTone } from "@/components/ledger-ui";
+import { ErrorBox, Shell, Skeleton } from "@/components/ledger-ui";
 import { CLASH_LABELS, clashLabel, fetchFlags, fetchLedger, formatIN, HttpError, view, type LedgerMessage, type FlagView } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 import { AllMessages } from "@/components/all-messages";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageDetail } from "@/components/message-detail";
-import { flagLabel, messageForFlag } from "@/lib/message-details";
-import { FlagMessageLinks } from "@/components/flag-message-links";
+import { messageForFlag } from "@/lib/message-details";
+import { FlagSummary } from "@/components/flag-summary";
 import { LEDGER_URL } from "@/config";
 
 export const Route = createFileRoute("/dashboard")({
@@ -28,7 +27,6 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 const time = (s: string) => new Date(s).getTime() || 0;
-const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n) + "…" : s);
 
 function Dashboard() {
   const ledger = useQuery({ queryKey: ["ledger-messages"], queryFn: fetchLedger, enabled: Boolean(LEDGER_URL), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
@@ -234,10 +232,7 @@ function Dashboard() {
                   )}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-navy">
-                      {flagLabel(f.flagNo)} · "{short(f.newInstruction)}"
-                    </p>
-                    <FlagMessageLinks flag={f} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} />
+                    <FlagSummary flag={f} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} />
                     <p className="mt-1 text-xs font-semibold text-danger">
                       {[
                         f.critical ? "Safety-critical" : "",
@@ -308,14 +303,8 @@ function Dashboard() {
             <ul className="mt-4 divide-y divide-border">
               {history.map((f) => (
                 <li key={f.id} tabIndex={0} aria-label={`View message for flag ${f.flagNo || f.id}`} onClick={() => selectFlagMessage(f)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectFlagMessage(f); } }} className="cursor-pointer py-3 transition-colors first:pt-0 last:pb-0 hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring">
-                  <p className="text-sm font-bold text-navy">
-                    {flagLabel(f.flagNo)} · {" "}
-                    {short(f.newInstruction, 50)}
-                  </p>
-                  <FlagMessageLinks flag={f} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} />
+                  <FlagSummary flag={f} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} />
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <Chip tone={statusTone(f.status)}>{f.status}</Chip>
-                    <Chip tone="teal">Action: {actionBadge(f.status, f.note ?? "")}</Chip>
                     <span>
                       {f.decidedBy ? `by ${f.decidedBy}` : ""}
                       {f.decidedOn ? ` · ${formatIN(f.decidedOn)}` : ""}
@@ -331,7 +320,7 @@ function Dashboard() {
         </TabsContent>
         <TabsContent value="messages"><AllMessages onSelect={setSelectedMessage} /></TabsContent>
       </Tabs>
-      <MessageDetail message={selectedMessage} flags={all ?? []} onClose={() => setSelectedMessage(null)} />
+      <MessageDetail message={selectedMessage} flags={all ?? []} rows={ledger.data?.rows ?? []} onSelect={setSelectedMessage} onClose={() => setSelectedMessage(null)} />
     </Shell>
   );
 }
