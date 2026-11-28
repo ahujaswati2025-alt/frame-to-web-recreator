@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
+import { actionFromReason, buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
 import { decide, decisionError, submissionFeedback, submitMessage, toLedgerMessages } from "@/lib/ledger";
 import { SUBMIT_URL, DECIDE_URL } from "@/config";
 
@@ -66,7 +66,7 @@ describe("safety-critical decision contract", () => {
     expect(decisionError({ ok: false, message: "Safety requirement not met" })).toBe("Safety requirement not met");
     expect(decisionError({ ok: true, message: "Saved" })).toBe("");
   });
-  it.each([ ["block", "Block: W-31 is certified"], ["reassign", "Reassign: W-31 is certified"], ["reschedule", "Reschedule: W-31 is certified"] ] as const)("records %s as Block with its option-prefixed note", async (choice, note) => {
+  it.each([ ["block", "Block – W-31 is certified"], ["reassign", "Reassign to a trained worker – W-31 is certified"], ["reschedule", "Reschedule after training – W-31 is certified"] ] as const)("records %s as Block with its option-prefixed note", async (choice, note) => {
     const payload = decisionPayload(true, choice, "W-31 is certified");
     expect(payload).toEqual({ decision: "Block", note });
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
@@ -91,5 +91,13 @@ describe("saved messages", () => {
     expect(reply.count).toBe(2);
     expect(reply.rows.map((row) => row.id)).toEqual(["DL-82", "DL-81"]);
     expect(reply.rows[0]).toMatchObject({ speaker: "S. Khan", role: "Site Supervisor", source: "WhatsApp", message: "Newest message", status: "Open" });
+  });
+});
+describe("action badge", () => {
+  it("reads the action from the reason", () => {
+    expect(actionFromReason("Reassign to a trained worker – x")).toBe("Reassigned");
+    expect(actionFromReason("Reschedule after training – x")).toBe("Rescheduled");
+    expect(actionFromReason("Block – x")).toBe("Blocked");
+    expect(actionFromReason("anything")).toBe("Blocked");
   });
 });

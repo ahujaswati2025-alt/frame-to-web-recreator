@@ -34,8 +34,8 @@ export function buildMessagePayload(input: unknown) {
 export type DecisionChoice = "block" | "allow" | "reassign" | "reschedule";
 export const SAFETY_OPTIONS = [
   { value: "block" as const, label: "Block – stop until the requirement is met", prefix: "Block" },
-  { value: "reassign" as const, label: "Reassign to a trained / certified worker", prefix: "Reassign" },
-  { value: "reschedule" as const, label: "Reschedule after the training or renewal is complete", prefix: "Reschedule" },
+  { value: "reassign" as const, label: "Reassign to a trained / certified worker", prefix: "Reassign to a trained worker" },
+  { value: "reschedule" as const, label: "Reschedule after the training or renewal is complete", prefix: "Reschedule after training" },
 ];
 export const noteSchema = z.string().trim().min(1, "Reason is required.").max(1000, "Reason must be 1,000 characters or fewer.");
 export function decisionPayload(critical: boolean, choice: DecisionChoice, note: string) {
@@ -43,8 +43,15 @@ export function decisionPayload(critical: boolean, choice: DecisionChoice, note:
   if (critical) {
     const option = SAFETY_OPTIONS.find((item) => item.value === choice);
     if (!option) throw new Error("Safety-critical requirements cannot be allowed as an exception.");
-    return { decision: "Block" as const, note: `${option.prefix}: ${reason}` };
+    return { decision: "Block" as const, note: `${option.prefix} – ${reason}` };
   }
   if (choice !== "block" && choice !== "allow") throw new Error("Select Block or Allow as exception.");
   return { decision: choice === "block" ? "Rejected" as const : "Approved" as const, note: reason };
+}
+/** Action badge for a decided flag, worked out from the start of its reason. */
+export function actionFromReason(note: string): "Reassigned" | "Rescheduled" | "Blocked" {
+  const t = note.trim();
+  if (t.startsWith("Reassign")) return "Reassigned";
+  if (t.startsWith("Reschedule")) return "Rescheduled";
+  return "Blocked";
 }

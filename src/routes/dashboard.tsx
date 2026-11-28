@@ -1,3 +1,4 @@
+import { actionFromReason } from "@/lib/message-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -297,12 +298,13 @@ function Dashboard() {
                   </p>
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <Chip tone={statusTone(f.status)}>{f.status}</Chip>
+                    <Chip tone="teal">Action: {actionFromReason(f.note ?? "")}</Chip>
                     <span>
                       {f.decidedBy ? `by ${f.decidedBy}` : ""}
                       {f.decidedOn ? ` · ${formatIN(f.decidedOn)}` : ""}
                     </span>
                   </p>
-                  {f.note && <p className="mt-1 text-xs text-muted-foreground">Reason: "{short(f.note, 80)}"</p>}
+                  {f.note && <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">Reason: "{f.note}"</p>}
                 </li>
               ))}
             </ul>
