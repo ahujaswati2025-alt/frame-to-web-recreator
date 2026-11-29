@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { actionFromReason, actionBadge, buildMessagePayload, decisionPayload, messageSchema, ROLES } from "@/lib/message-input";
+import { actionFromReason, actionBadge, buildMessagePayload, decisionPayload, isFutureInKolkata, kolkataToday, messageSchema, ROLES } from "@/lib/message-input";
 import { decide, decisionError, submissionFeedback, submitMessage, toLedgerMessages } from "@/lib/ledger";
 import { SUBMIT_URL, DECIDE_URL } from "@/config";
 
@@ -91,6 +91,29 @@ describe("saved messages", () => {
     expect(reply.count).toBe(2);
     expect(reply.rows.map((row) => row.id)).toEqual(["DL-82", "DL-81"]);
     expect(reply.rows[0]).toMatchObject({ speaker: "S. Khan", role: "Site Supervisor", source: "WhatsApp", message: "Newest message", status: "Open" });
+  });
+});
+describe("message date limit", () => {
+  it("uses India's calendar day as today", () => {
+    expect(kolkataToday(new Date("2026-11-29T18:29:00Z"))).toEqual(new Date(2026, 10, 29));
+    expect(kolkataToday(new Date("2026-11-29T18:30:00Z"))).toEqual(new Date(2026, 10, 30));
+  });
+  it("treats only days after India's today as future", () => {
+    const today = new Date(2026, 10, 29);
+    expect(isFutureInKolkata(new Date(2026, 10, 30), today)).toBe(true);
+    expect(isFutureInKolkata(new Date(2026, 10, 29, 23, 59), today)).toBe(false);
+    expect(isFutureInKolkata(new Date(2026, 10, 28), today)).toBe(false);
+  });
+  it("rejects a future date with the exact message", () => {
+    const today = kolkataToday();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const result = messageSchema.safeParse({ ...input, date: tomorrow });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("The message date cannot be in the future.");
+  });
+  it("accepts today and an earlier date", () => {
+    expect(messageSchema.safeParse({ ...input, date: kolkataToday() }).success).toBe(true);
+    expect(messageSchema.safeParse({ ...input, date: new Date(2026, 10, 22) }).success).toBe(true);
   });
 });
 describe("action badge", () => {

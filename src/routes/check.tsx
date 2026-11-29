@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { messageSchema, ROLES, SOURCES } from "@/lib/message-input";
+import { isFutureInKolkata, kolkataToday, messageSchema, ROLES, SOURCES } from "@/lib/message-input";
 import { ClashBadge, Chip, ErrorBox, ResultCard, Shell, StepProgress } from "@/components/ledger-ui";
 import { fetchFlags, fetchLedger, HttpError, readResult, replyCache, resultCache, submissionFeedback, submitMessage, view, type Result, type LedgerMessage } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,9 @@ function PasteIn() {
   const [dateOpen, setDateOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [feedback, setFeedback] = useState({ errorMessage: "", statementId: "" });
-  useEffect(() => { setDate(new Date()); }, []);
+  useEffect(() => { setDate(kolkataToday()); }, []);
+  const today = kolkataToday();
+  const futureDate = date ? isFutureInKolkata(date, today) : false;
   const validation = messageSchema.safeParse({ message: text, speaker, role, date, source });
   const errors = attempted && !validation.success ? validation.error.flatten().fieldErrors : {};
   const fieldError = (name: keyof typeof errors) => errors[name]?.[0] ? <p id={`${name}-error`} role="alert" className="mt-1 text-sm font-semibold text-danger">{errors[name]?.[0]}</p> : null;
@@ -188,15 +190,15 @@ function PasteIn() {
               <label htmlFor="message-date" className="mb-1 block text-sm font-bold text-navy">Date (required)</label>
               <Popover open={dateOpen} onOpenChange={setDateOpen}>
                 <PopoverTrigger asChild>
-                  <Button id="message-date" type="button" variant="outline" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} className="min-h-12 w-full justify-start rounded-xl font-normal">
+                  <Button id="message-date" type="button" variant="outline" aria-invalid={Boolean(errors.date) || futureDate} aria-describedby={errors.date || futureDate ? "date-error" : undefined} className="min-h-12 w-full justify-start rounded-xl font-normal">
                     <CalendarIcon aria-hidden /> {date ? format(date, "dd MMM yyyy") : "Select a date"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar mode="single" selected={date} onSelect={(value) => { setDate(value); setDateOpen(false); }} className="p-3 pointer-events-auto" />
+                  <Calendar mode="single" selected={date} onSelect={(value) => { setDate(value); setDateOpen(false); }} disabled={{ after: today }} endMonth={today} className="p-3 pointer-events-auto" />
                 </PopoverContent>
               </Popover>
-              {fieldError("date")}
+              {futureDate ? <p id="date-error" role="alert" className="mt-1 text-sm font-semibold text-danger">The message date cannot be in the future.</p> : fieldError("date")}
             </div>
           </div>
 
@@ -208,7 +210,7 @@ function PasteIn() {
                 setSource("WhatsApp");
                 setSpeaker("S. Khan");
                 setRole("Site Supervisor");
-                setDate(new Date());
+                setDate(today);
               }}
               className="mt-3 min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-navy hover:border-navy/50"
             >
@@ -219,7 +221,7 @@ function PasteIn() {
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || futureDate}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-primary-foreground shadow-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Check for clashes <ArrowRight className="h-5 w-5" aria-hidden />

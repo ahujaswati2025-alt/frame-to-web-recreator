@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { format } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import words from "./english-words.txt?raw";
 
 // Local common-word dictionary (first20hours/google-10000-english, public domain).
@@ -12,6 +12,19 @@ const tokens = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}]+(?:'[\p{
 export const SOURCES = ["WhatsApp", "Email", "Safety meeting", "Training record"] as const;
 export const ROLES = ["Site Supervisor", "Project Manager", "HR and L&D", "Safety Officer", "Contractor", "Worker", "Other"] as const;
 
+// A message can only be dated up to today in India, so the picker's maximum is that day.
+const kolkataDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Today's calendar day in India (Asia/Kolkata), as a local date at midnight. */
+export function kolkataToday(now: Date = new Date()): Date {
+  const parts = kolkataDay.formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)?.value ?? 0);
+  return new Date(part("year"), part("month") - 1, part("day"));
+}
+/** True when the date falls on a calendar day after today in India. */
+export function isFutureInKolkata(date: Date, today: Date = kolkataToday()): boolean {
+  return startOfDay(date).getTime() > startOfDay(today).getTime();
+}
+
 export const messageSchema = z.object({
   message: z.string().trim().min(20, "Message must have at least 20 characters.").max(10000, "Message must be 10,000 characters or fewer.")
     .refine((text) => tokens(text).length >= 5, "Message must have at least 5 words.")
@@ -21,7 +34,8 @@ export const messageSchema = z.object({
   speaker: z.string().trim().min(1, "Speaker is required.").max(100, "Speaker must be 100 characters or fewer.")
     .regex(/^[\p{L}\p{M}][\p{L}\p{M} .’'\-]*$/u, "Enter a speaker name without numbers, commas or line breaks."),
   role: z.enum(ROLES, { errorMap: () => ({ message: "Select a role." }) }),
-  date: z.date({ required_error: "Date is required.", invalid_type_error: "Select a valid date." }),
+  date: z.date({ required_error: "Date is required.", invalid_type_error: "Select a valid date." })
+    .refine((value) => !isFutureInKolkata(value), "The message date cannot be in the future."),
   source: z.enum(SOURCES),
 });
 
